@@ -1,3 +1,4 @@
+import krearteLogo from '../assets/images/krearte-logo.webp';
 import { PanelOverlap } from './PanelOverlap';
 import React from 'react';
 import { ArrowDown, ArrowRight, Lock, Printer, X } from 'lucide-react';
@@ -13,8 +14,110 @@ import {
   formatNumber,
 } from '../utils/muralMath';
 
+const GUIDE_TEXT = {
+  id: {
+    preview: "Pratinjau Panduan Pemasangan Wallpaper",
+    guide: "Panduan Produksi dan Pemasangan",
+    locked: "Ukuran terkunci",
+    language: "Bahasa PDF",
+    print: "Cetak / Simpan PDF",
+    close: "Tutup panduan cetak",
+    untitled: "Proyek Mural",
+    wall: "Dinding",
+    area: "Luas",
+    ratio: "Rasio",
+    material: "Bahan",
+    printable: "area cetak",
+    rollLength: "panjang rol",
+    estimate: "estimasi",
+    layout: "Susunan Panel",
+    vertical: "Panel Vertikal",
+    mixed: "Panel Campuran",
+    panels: "panel",
+    rollUsage: "Kebutuhan Rol",
+    roll: "rol",
+    rolls: "rol",
+    used: "terpakai",
+    surplus: "sisa rol",
+    waste: "limbah",
+    seamSpec: "Sambungan dan Lebihan Potong",
+    overlap: "overlap per sisi",
+    bleed: "lebihan potong",
+    seam: "sambungan antarpanel",
+    seams: "sambungan antarpanel",
+    map: "Peta Dinding dan Urutan Panel",
+    zones: "Zona",
+    top: "Atas",
+    middle: "Tengah",
+    bottom: "Bawah",
+    schedule: "Daftar Potong dan Pemasangan Panel",
+    panel: "Panel",
+    orientation: "Orientasi",
+    zone: "Zona",
+    position: "Posisi (X, Y)",
+    coverage: "Ukuran Bersih",
+    cut: "Ukuran Potong",
+    length: "Panjang Rol",
+    verticalDrop: "Vertikal",
+    horizontalDrop: "Horizontal",
+    fullHeight: "Sepanjang Tinggi Dinding",
+    instructions: "Langkah Pemasangan Wallpaper",
+  },
+  en: {
+    preview: "Wallpaper Installation Guide Preview",
+    guide: "Production and Installation Guide",
+    locked: "Dimensions locked",
+    language: "PDF language",
+    print: "Print / Save PDF",
+    close: "Close printable guide",
+    untitled: "Mural Project",
+    wall: "Wall",
+    area: "Area",
+    ratio: "Ratio",
+    material: "Material",
+    printable: "printable",
+    rollLength: "roll length",
+    estimate: "estimate",
+    layout: "Panel Layout",
+    vertical: "Vertical Panels",
+    mixed: "Mixed Panels",
+    panels: "panels",
+    rollUsage: "Roll Consumption",
+    roll: "roll",
+    rolls: "rolls",
+    used: "used",
+    surplus: "roll surplus",
+    waste: "waste",
+    seamSpec: "Seams and Trim Allowance",
+    overlap: "overlap per edge",
+    bleed: "trim allowance",
+    seam: "internal seam",
+    seams: "internal seams",
+    map: "Wall Elevation and Panel Hanging Map",
+    zones: "Zones",
+    top: "Top",
+    middle: "Middle",
+    bottom: "Bottom",
+    schedule: "Panel Cut and Hanging Schedule",
+    panel: "Panel",
+    orientation: "Orientation",
+    zone: "Zone",
+    position: "Wall Pos (X, Y)",
+    coverage: "Net Coverage",
+    cut: "Cut Size",
+    length: "Roll Length",
+    verticalDrop: "Vertical Drop",
+    horizontalDrop: "Horizontal Landscape",
+    fullHeight: "Full Height Drop",
+    instructions: "Wallpaper Installation Instructions",
+  },
+} as const;
+
 interface PrintableGuideModalProps {
   open: boolean;
+  projectName: string;
+  language: 'id' | 'en';
+  onLanguageChange: (language: 'id' | 'en') => void;
   onClose: () => void;
   wallWidthCm: number;
   wallHeightCm: number;
@@ -33,6 +136,9 @@ interface PrintableGuideModalProps {
 
 export const PrintableGuideModal: React.FC<PrintableGuideModalProps> = ({
   open,
+  projectName,
+  language,
+  onLanguageChange,
   onClose,
   wallWidthCm,
   wallHeightCm,
@@ -50,6 +156,16 @@ export const PrintableGuideModal: React.FC<PrintableGuideModalProps> = ({
 }) => {
   if (!open) return null;
 
+  const t = GUIDE_TEXT[language];
+  const zoneNames: Record<string, string> = { Top: t.top, Middle: t.middle, Bottom: t.bottom };
+  const formatZone = (label: string) => {
+    if (label === 'Full Height Drop') return t.fullHeight;
+    if (language === 'en') return label;
+    return t.zone + ' ' + label.split(' + ').map((name) =>
+      zoneNames[name.replace(/ Zone$/, '')] ?? name
+    ).join(' + ');
+  };
+
   const displayW = formatDimension(convertFromCm(wallWidthCm, unit), unit);
   const displayH = formatDimension(convertFromCm(wallHeightCm, unit), unit);
   const wallRatio = wallWidthCm / wallHeightCm;
@@ -60,7 +176,19 @@ export const PrintableGuideModal: React.FC<PrintableGuideModalProps> = ({
     return `${formatNumber(inUnit, unit)} ${unit} (${cmVal.toFixed(1)} cm)`;
   };
 
-  const instructions: string[] = [
+  const instructions = language === 'id' ? [
+    `Pastikan permukaan dinding bersih, kering, sudah diberi primer, dan sesuai ukuran ${displayW} × ${displayH} (${plan.wallAreaSqM.toFixed(2)} m²).`,
+    plan.orientationMode === 'mixed'
+      ? `Tandai batas zona horizontal dengan laser level sebelum pemasangan (atas ${zoneMetrics.topPct}%, tengah ${zoneMetrics.middlePct}%, bawah ${zoneMetrics.bottomPct}%).`
+      : `Buat garis acuan vertikal ${formatNumber(plan.panels[0]?.coverWidthCm ?? wallWidthCm, 'cm')} cm dari sisi kiri agar panel P1 terpasang lurus.`,
+    `Susun ${plan.panelCount} panel sesuai nomor di lantai yang bersih. Periksa kesinambungan gambar${overlapCm > 0 ? ` dan pastikan ada overlap ${overlapCm} cm di tiap sisi panel` : ''} sebelum memasang.`,
+    plan.orientationMode === 'mixed'
+      ? 'Pasang panel horizontal mengikuti garis zona, lalu pasang panel vertikal dengan menyelaraskan gambar di setiap sambungan.'
+      : `Pasang panel dari kiri ke kanan (P1 hingga P${plan.panelCount}) sambil menyelaraskan gambar di setiap sambungan.`,
+    overlapCm > 0
+      ? `Overlap ${overlapCm} cm per sisi menghasilkan ${overlapCm * 2} cm area tumpang tindih pada sambungan sebelum dipotong. Rapikan lebihan potong ${trimBleedCm} cm di tepi dinding.`
+      : `Rapatkan tepi panel yang bersebelahan tanpa menarik material, lalu rapikan lebihan potong ${trimBleedCm} cm di tepi dinding.`,
+  ] : [
     `Verify the wall surface is clean, dry, primed, and matches the locked dimensions of ${displayW} × ${displayH} (${plan.wallAreaSqM.toFixed(2)} m²).`,
     plan.orientationMode === 'mixed'
       ? `Mark the horizontal composition zone lines on the wall (${zoneMetrics.topPct}% Top / ${zoneMetrics.middlePct}% Mid / ${zoneMetrics.bottomPct}% Base) with a laser level before hanging mixed horizontal and vertical panels.`
@@ -78,37 +206,48 @@ export const PrintableGuideModal: React.FC<PrintableGuideModalProps> = ({
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Printable Wallpaper Applying Guide"
+      aria-label={t.preview}
+      lang={language}
       className="print-only-container fixed inset-0 z-50 bg-[#18181B]/60 backdrop-blur-xs overflow-y-auto p-3 sm:p-6 flex justify-center items-start"
     >
-      <div className="w-full max-w-[960px] bg-white rounded-xl border border-[#E4E4E0] shadow-xl overflow-hidden my-auto">
+      <div className="w-full max-w-[960px] bg-white rounded-xl border border-[#E4E4E0] shadow-xl overflow-hidden my-auto print:m-0 print:max-w-none print:overflow-visible print:rounded-none print:border-0 print:shadow-none">
         {/* Modal Action Toolbar (hidden when printing) */}
         <div className="no-print sticky top-0 z-20 bg-white border-b border-[#E4E4E0] px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
             <h2 className="font-display text-sm sm:text-base font-bold text-[#18181B] truncate">
-              Wallpaper Applying Guide Preview
+              {t.preview}
             </h2>
             {areaLocked && (
               <span className="inline-flex items-center gap-1 text-xs font-mono text-[#16A34A] whitespace-nowrap">
                 <Lock className="w-3.5 h-3.5" aria-hidden="true" />
-                Area Locked
+                {t.locked}
               </span>
             )}
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <label htmlFor="print-language" className="text-xs font-medium">{t.language}</label>
+            <select
+              id="print-language"
+              value={language}
+              onChange={(event) => onLanguageChange(event.target.value === 'en' ? 'en' : 'id')}
+              className="min-h-[40px] rounded-md border border-[#D4D4CE] bg-white px-2 text-sm"
+            >
+              <option value="id">Bahasa Indonesia</option>
+              <option value="en">English</option>
+            </select>
             <button
               type="button"
               onClick={() => window.print()}
               className="inline-flex items-center gap-1.5 px-4 min-h-[40px] rounded-lg bg-[#2563EB] text-white text-xs sm:text-sm font-medium hover:bg-[#1D4ED8] transition-colors whitespace-nowrap"
             >
               <Printer className="w-4 h-4" aria-hidden="true" />
-              <span>Print / Save PDF</span>
+              <span>{t.print}</span>
             </button>
             <button
               type="button"
               onClick={onClose}
-              aria-label="Close printable guide"
+              aria-label={t.close}
               className="inline-flex items-center justify-center w-10 h-10 rounded-lg border border-[#E4E4E0] text-[#52525B] hover:text-[#18181B] hover:bg-[#F4F4F2] transition-colors"
             >
               <X className="w-4 h-4" aria-hidden="true" />
@@ -117,87 +256,89 @@ export const PrintableGuideModal: React.FC<PrintableGuideModalProps> = ({
         </div>
 
         {/* Printable Document Content */}
-        <div className="printable-guide-sheet p-5 sm:p-8 space-y-6 bg-white text-[#18181B]">
+        <div className="printable-guide-sheet p-5 sm:p-8 space-y-6 bg-white print:space-y-4 text-[#18181B]">
           {/* Title & Project Spec Header */}
-          <div className="border-b-2 border-[#18181B] pb-4 flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-            <div>
-              <div className="text-xs font-mono text-[#52525B]">
-                MuralGrid Production & Installation Sheet
+          <div className="border-b-2 border-[#18181B] pb-4 print:break-inside-avoid print:pb-2 flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+            <div className="flex min-w-0 items-start gap-3">
+              <img src={krearteLogo} alt="" width={76} height={48} className="h-auto w-[76px] shrink-0" />
+              <div className="min-w-0">
+                <p className="text-xs font-semibold text-[#0B3B54]">Krearte Mural Grid</p>
+                <p className="text-xs text-[#52525B]">{t.guide}</p>
+                <h1 className="mt-1 break-words font-display text-xl font-bold tracking-tight sm:text-2xl">
+                  {projectName || t.untitled}
+                </h1>
               </div>
-              <h1 className="font-display text-xl sm:text-2xl font-bold tracking-tight mt-0.5">
-                {artwork ? artwork.name : 'Custom Wall Mural Project'}
-              </h1>
             </div>
             <div className="text-xs font-mono tabular-nums text-[#52525B] sm:text-right">
               <div>
-                Wall: <strong className="text-[#18181B]">{displayW} × {displayH}</strong> ({wallWidthCm.toFixed(0)} × {wallHeightCm.toFixed(0)} cm)
+                {t.wall}: <strong className="text-[#18181B]">{displayW} × {displayH}</strong> {unit !== 'cm' && ` (${wallWidthCm.toFixed(0)} × ${wallHeightCm.toFixed(0)} cm)`}
               </div>
               <div>
-                Area: <strong className="text-[#18181B]">{plan.wallAreaSqM.toFixed(2)} m²</strong> · Ratio {aspectDecimalLabel}
+                {t.area}: <strong className="text-[#18181B]">{plan.wallAreaSqM.toFixed(2)} m²</strong> · {t.ratio} {aspectDecimalLabel}
                 {aspectIntegerLabel ? ` (${aspectIntegerLabel})` : ''}
               </div>
             </div>
           </div>
 
           {/* Production Summary Grid */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 border border-[#E4E4E0] rounded-lg p-3.5 bg-[#FAF9F6] text-xs">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 print:break-inside-avoid border border-[#E4E4E0] rounded-lg p-3.5 bg-[#FAF9F6] text-xs">
             <div>
-              <div className="text-[#71717A]">Material</div>
+              <div className="text-[#71717A]">{t.material}</div>
               <div className="font-semibold mt-0.5">{plan.materialName}</div>
               <div className="font-mono tabular-nums text-[#52525B]">
-                {plan.rollWidthCm} cm material · {plan.printWidthCm} cm printable · {plan.rollLengthM} m roll{plan.rollLengthEstimated ? ' (estimate)' : ''}
+                {plan.rollWidthCm} cm {t.material.toLowerCase()} · {plan.printWidthCm} cm {t.printable} · {plan.rollLengthM} m {t.rollLength}{plan.rollLengthEstimated ? ` (${t.estimate})` : ''}
               </div>
             </div>
             <div>
-              <div className="text-[#71717A]">Panel Layout Mix</div>
-              <div className="font-semibold capitalize mt-0.5">{plan.orientationMode} Panels</div>
+              <div className="text-[#71717A]">{t.layout}</div>
+              <div className="font-semibold capitalize mt-0.5">{plan.orientationMode === 'vertical' ? t.vertical : t.mixed}</div>
               <div className="font-mono tabular-nums text-[#52525B]">
-                {plan.panelCount} panels ({plan.verticalCount}V / {plan.horizontalCount}H)
+                {plan.panelCount} {t.panels} ({plan.verticalCount}V / {plan.horizontalCount}H)
               </div>
             </div>
             <div>
-              <div className="text-[#71717A]">Roll Consumption</div>
+              <div className="text-[#71717A]">{t.rollUsage}</div>
               <div className="font-mono tabular-nums font-semibold mt-0.5">
-                {plan.rollsNeeded} {plan.rollsNeeded === 1 ? 'roll' : 'rolls'} ({plan.usedLinearM} m used)
+                {plan.rollsNeeded} {plan.rollsNeeded === 1 ? t.roll : t.rolls} ({plan.usedLinearM} m {t.used})
               </div>
               <div className="font-mono tabular-nums text-[#52525B]">
-                {plan.leftoverLinearM} m roll surplus · {plan.rollWastePct}% waste
+                {plan.leftoverLinearM} m {t.surplus} · {plan.rollWastePct}% {t.waste}
               </div>
             </div>
             <div>
-              <div className="text-[#71717A]">Seam & Bleed Spec</div>
+              <div className="text-[#71717A]">{t.seamSpec}</div>
               <div className="font-mono tabular-nums font-semibold mt-0.5">
-                {overlapCm} cm overlap per edge · {trimBleedCm} cm bleed
+                {overlapCm} cm {t.overlap} · {trimBleedCm} cm {t.bleed}
               </div>
               <div className="font-mono tabular-nums text-[#52525B]">
-                {plan.seamCount} internal {plan.seamCount === 1 ? 'seam' : 'seams'}
+                {plan.seamCount} {plan.seamCount === 1 ? t.seam : t.seams}
               </div>
             </div>
           </div>
 
           {/* Visual Scaled Panel Map */}
-          <div className="space-y-2">
-            <div className="flex items-center justify-between text-xs">
+          <div className="space-y-2 print:break-inside-avoid">
+            <div className="flex flex-wrap items-center justify-between gap-1 text-xs">
               <span className="font-display font-semibold text-[#18181B]">
-                Wall Elevation & Panel Hanging Map
+                {t.map}
               </span>
               <span className="font-mono tabular-nums text-[#52525B]">
-                Zones: Top {zoneMetrics.topPct}% ({formatDimension(zoneMetrics.topHeight, unit)}) ·
-                Mid {zoneMetrics.middlePct}% ({formatDimension(zoneMetrics.middleHeight, unit)}) ·
-                Base {zoneMetrics.bottomPct}% ({formatDimension(zoneMetrics.bottomHeight, unit)})
+                {t.zones}: {t.top} {zoneMetrics.topPct}% ({formatDimension(zoneMetrics.topHeight, unit)}) ·
+                {t.middle} {zoneMetrics.middlePct}% ({formatDimension(zoneMetrics.middleHeight, unit)}) ·
+                {t.bottom} {zoneMetrics.bottomPct}% ({formatDimension(zoneMetrics.bottomHeight, unit)})
               </span>
             </div>
 
             <div className="w-full flex justify-center border border-[#E4E4E0] rounded-lg p-3 sm:p-4 bg-[#FAF9F6]">
               <div
-                className="relative bg-white border-2 border-[#18181B] w-full max-w-[680px]"
+                className="relative bg-white border-2 border-[#18181B] w-full max-w-[680px] print:max-w-[480px]"
                 style={{ aspectRatio: `${wallRatio}` }}
               >
                 <div className="absolute inset-0 overflow-hidden">
                   {artwork && placement && (
                     <img
                       src={artwork.src}
-                      alt={artwork.name}
+                      alt={projectName || t.untitled}
                       referrerPolicy="no-referrer"
                       style={{
                         position: 'absolute',
@@ -259,39 +400,39 @@ export const PrintableGuideModal: React.FC<PrintableGuideModalProps> = ({
           {/* Panel Cut & Hanging Schedule Table */}
           <div className="space-y-2">
             <h3 className="font-display text-sm font-semibold text-[#18181B]">
-              Panel Cut & Hanging Schedule
+              {t.schedule}
             </h3>
-            <div className="overflow-x-auto border border-[#E4E4E0] rounded-lg">
+            <div className="overflow-x-auto print:overflow-visible border border-[#E4E4E0] rounded-lg">
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
                   <tr className="bg-[#FAF9F6] border-b border-[#E4E4E0] text-[#52525B]">
-                    <th className="py-2 px-3 font-medium">Panel</th>
-                    <th className="py-2 px-3 font-medium">Orientation</th>
-                    <th className="py-2 px-3 font-medium">Zone</th>
-                    <th className="py-2 px-3 font-medium text-right">Wall Pos (X, Y)</th>
-                    <th className="py-2 px-3 font-medium text-right">Net Coverage</th>
-                    <th className="py-2 px-3 font-medium text-right">Cut Size (incl. bleed)</th>
-                    <th className="py-2 px-3 font-medium text-right">Roll Length</th>
+                    <th className="py-2 px-3 print:py-1.5 print:px-2 font-medium">{t.panel}</th>
+                    <th className="py-2 px-3 print:py-1.5 print:px-2 font-medium">{t.orientation}</th>
+                    <th className="py-2 px-3 print:py-1.5 print:px-2 font-medium">{t.zone}</th>
+                    <th className="py-2 px-3 print:py-1.5 print:px-2 font-medium text-right">{t.position}</th>
+                    <th className="py-2 px-3 print:py-1.5 print:px-2 font-medium text-right">{t.coverage}</th>
+                    <th className="py-2 px-3 print:py-1.5 print:px-2 font-medium text-right">{t.cut}</th>
+                    <th className="py-2 px-3 print:py-1.5 print:px-2 font-medium text-right">{t.length}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#F0F0EC] font-mono tabular-nums">
                   {plan.panels.map((p) => (
-                    <tr key={p.id}>
-                      <td className="py-2 px-3 font-semibold text-[#18181B]">{p.id}</td>
-                      <td className="py-2 px-3 font-sans capitalize">
-                        {p.orientation === 'vertical' ? 'Vertical Drop' : 'Horizontal Landscape'}
+                    <tr key={p.id} className="print:break-inside-avoid">
+                      <td className="py-2 px-3 print:py-1.5 print:px-2 font-semibold text-[#18181B]">{p.id}</td>
+                      <td className="py-2 px-3 print:py-1.5 print:px-2 font-sans capitalize">
+                        {p.orientation === 'vertical' ? t.verticalDrop : t.horizontalDrop}
                       </td>
-                      <td className="py-2 px-3 font-sans text-[#52525B]">{p.zoneLabel}</td>
-                      <td className="py-2 px-3 text-right">
+                      <td className="py-2 px-3 print:py-1.5 print:px-2 font-sans text-[#52525B]">{formatZone(p.zoneLabel)}</td>
+                      <td className="py-2 px-3 print:py-1.5 print:px-2 text-right">
                         {p.xCm.toFixed(1)}, {p.yCm.toFixed(1)} cm
                       </td>
-                      <td className="py-2 px-3 text-right">
+                      <td className="py-2 px-3 print:py-1.5 print:px-2 text-right">
                         {formatPanelDim(p.coverWidthCm)} × {formatPanelDim(p.coverHeightCm)}
                       </td>
-                      <td className="py-2 px-3 text-right text-[#18181B]">
+                      <td className="py-2 px-3 print:py-1.5 print:px-2 text-right text-[#18181B]">
                         {p.cutWidthCm.toFixed(1)} × {p.cutHeightCm.toFixed(1)} cm
                       </td>
-                      <td className="py-2 px-3 text-right">{p.rollLengthUsedM.toFixed(2)} m</td>
+                      <td className="py-2 px-3 print:py-1.5 print:px-2 text-right">{p.rollLengthUsedM.toFixed(2)} m</td>
                     </tr>
                   ))}
                 </tbody>
@@ -300,13 +441,13 @@ export const PrintableGuideModal: React.FC<PrintableGuideModalProps> = ({
           </div>
 
           {/* Step-by-Step Wallpaper Applying Guide */}
-          <div className="space-y-2 pt-1">
+          <div className="space-y-2 pt-1 print:break-inside-avoid">
             <h3 className="font-display text-sm font-semibold text-[#18181B]">
-              Wallpaper Applying Instructions
+              {t.instructions}
             </h3>
             <ol className="space-y-1.5 text-xs sm:text-[13px] text-[#3F3F46] list-decimal list-inside">
               {instructions.map((step, i) => (
-                <li key={i} className="leading-relaxed">
+                <li key={i} className="leading-relaxed print:break-inside-avoid">
                   {step}
                 </li>
               ))}

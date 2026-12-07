@@ -323,6 +323,7 @@ export interface MaterialSpec {
   nonJoin?: boolean;
 }
 
+export const DEFAULT_PANEL_OVERLAP_CM = 3;
 export const ASSUMED_CATALOG_ROLL_LENGTH_M = 15;
 
 const CATALOG_GROUPS: [category: string, materials: [id: string, name: string, rollWidthCm: number, printWidthCm: number][]][] = [
@@ -668,7 +669,7 @@ export function computePanelPlan(
   splits: ZoneSplits,
   material: MaterialSpec,
   orientationMode: PanelOrientationMode,
-  overlapCm = 2,
+  overlapCm = DEFAULT_PANEL_OVERLAP_CM,
   trimBleedCm = 2,
   dividerPositions?: readonly number[]
 ): PanelPlanSummary {
@@ -769,7 +770,7 @@ export function evaluateAllMaterialPlans(
   wallHeightCm: number,
   splits: ZoneSplits,
   materials: MaterialSpec[],
-  overlapCm = 2,
+  overlapCm = DEFAULT_PANEL_OVERLAP_CM,
   trimBleedCm = 2
 ): PanelPlanSummary[] {
   const modes: PanelOrientationMode[] = ['vertical', 'mixed'];

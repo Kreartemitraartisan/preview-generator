@@ -635,6 +635,7 @@ export const PlannerControls: React.FC<PlannerControlsProps> = ({
                 <option value={0}>0 cm (No overlap)</option>
                 <option value={1.5}>1.5 cm per edge</option>
                 <option value={2}>2.0 cm per edge</option>
+                <option value={3}>3.0 cm per edge</option>
               </select>
             </div>
             <div>

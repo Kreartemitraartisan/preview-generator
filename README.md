@@ -1,4 +1,4 @@
-# Mural Layout Planner
+# Krearte Mural Grid
 
 ## Run locally
 
@@ -36,8 +36,8 @@ available during rolling deploys so open tabs can still load the print guide.
 ## Panel overlap and materials
 
 The violet outline marks the overlap allowance on all four edges of each
-panel. At the default 2 cm per edge, two adjacent untrimmed panels share
-4 cm. Cut dimensions include this allowance and any separate outer trim
+panel. At the default 3 cm per edge, two adjacent untrimmed panels share
+6 cm. Cut dimensions include this allowance and any separate outer trim
 bleed, and respect the selected material's printable width.
 
 Catalog roll lengths are estimated at 15 m until confirmed. The Linen entry

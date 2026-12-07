@@ -6,6 +6,7 @@ import { WallCanvasStage } from './components/WallCanvasStage';
 import {
   type ArtworkInfo,
   DEFAULT_MATERIALS,
+  DEFAULT_PANEL_OVERLAP_CM,
   type ExtensionMode,
   type FitMode,
   type MaterialSpec,
@@ -80,7 +81,7 @@ export default function App() {
   const [materials, setMaterials] = useState<MaterialSpec[]>(DEFAULT_MATERIALS);
   const [selectedMaterialId, setSelectedMaterialId] = useState<string>(DEFAULT_MATERIALS[0].id);
   const [orientationMode, setOrientationMode] = useState<PanelOrientationMode>('vertical');
-  const [overlapCm, setOverlapCm] = useState<number>(2);
+  const [overlapCm, setOverlapCm] = useState<number>(DEFAULT_PANEL_OVERLAP_CM);
   const [trimBleedCm, setTrimBleedCm] = useState<number>(2);
   const [manualDividers, setManualDividers] = useState<{ layout: string; positions: number[] } | null>(null);
   const [showPanelOverlay, setShowPanelOverlay] = useState<boolean>(true);
@@ -88,6 +89,8 @@ export default function App() {
   const [aiLoading, setAiLoading] = useState<boolean>(false);
   const [aiError, setAiError] = useState<string | null>(null);
   const [aiSuggestion, setAiSuggestion] = useState<AiPanelRecommendation | null>(null);
+  const [projectName, setProjectName] = useState('');
+  const [printLanguage, setPrintLanguage] = useState<'id' | 'en'>('id');
   const [showPrintGuide, setShowPrintGuide] = useState<boolean>(false);
 
   const [activeView, setActiveView] = useState<PlannerView>('composition');
@@ -358,7 +361,7 @@ export default function App() {
   }, [artwork, extensionMode, edgeWrapDeltaPct]);
 
   return (
-    <div id="top" className="min-h-screen flex flex-col bg-[#F4F4F2] text-[#18181B]">
+    <div id="top" className="min-h-screen flex flex-col bg-[#F4F4F2] text-[#18181B] print:min-h-0 print:bg-white">
       <input
         ref={fileInputRef}
         type="file"
@@ -379,40 +382,54 @@ export default function App() {
 
       <main className="no-print flex-1 w-full max-w-[1440px] mx-auto px-3 sm:px-6 py-4 sm:py-6">
         <div className="grid grid-cols-1 lg:grid-cols-[1fr_392px] gap-4 sm:gap-6 items-start">
-          <WallCanvasStage
-            wallWidth={validWall.width}
-            wallHeight={validWall.height}
-            unit={unit}
-            aspectDecimalLabel={aspectInfo.decimalLabel}
-            aspectIntegerLabel={aspectInfo.integerLabel}
-            activeView={activeView}
-            onViewChange={setActiveView}
-            splits={splits}
-            zoneMetrics={zoneMetrics}
-            showZones={showZones}
-            onToggleZones={() => setShowZones((prev) => !prev)}
-            areaLocked={areaLocked}
-            showPanelOverlay={showPanelOverlay}
-            onTogglePanelOverlay={() => setShowPanelOverlay((prev) => !prev)}
-            panelPlan={activePlan}
-            onMovePanelDivider={(index, xCm) => {
-              const positions = activePlan.verticalDividers.map((divider, i) => i === index ? xCm : divider.xCm);
-              setManualDividers({ layout: dividerLayout, positions });
-            }}
-            onOpenPrintGuide={handleOpenPrintGuide}
-            artwork={artwork}
-            placement={placement}
-            fitMode={fitMode}
-            extensionWidthPct={extensionWidthPct}
-            extensionMode={extensionMode}
-            seamZoom={seamZoom}
-            seamPanYPct={seamPanYPct}
-            onSeamPanYChange={setSeamPanYPct}
-            showSeamLine={showSeamLine}
-            onUploadClick={triggerUploadDialog}
-            onLoadSample={loadSample}
-            seamDeltaLabel={seamDeltaLabel}
-          />
+          <div className="min-w-0 space-y-3">
+            <WallCanvasStage
+              wallWidth={validWall.width}
+              wallHeight={validWall.height}
+              unit={unit}
+              aspectDecimalLabel={aspectInfo.decimalLabel}
+              aspectIntegerLabel={aspectInfo.integerLabel}
+              activeView={activeView}
+              onViewChange={setActiveView}
+              splits={splits}
+              zoneMetrics={zoneMetrics}
+              showZones={showZones}
+              onToggleZones={() => setShowZones((prev) => !prev)}
+              areaLocked={areaLocked}
+              showPanelOverlay={showPanelOverlay}
+              onTogglePanelOverlay={() => setShowPanelOverlay((prev) => !prev)}
+              panelPlan={activePlan}
+              onMovePanelDivider={(index, xCm) => {
+                const positions = activePlan.verticalDividers.map((divider, i) => i === index ? xCm : divider.xCm);
+                setManualDividers({ layout: dividerLayout, positions });
+              }}
+              onOpenPrintGuide={handleOpenPrintGuide}
+              artwork={artwork}
+              placement={placement}
+              fitMode={fitMode}
+              extensionWidthPct={extensionWidthPct}
+              extensionMode={extensionMode}
+              seamZoom={seamZoom}
+              seamPanYPct={seamPanYPct}
+              onSeamPanYChange={setSeamPanYPct}
+              showSeamLine={showSeamLine}
+              onUploadClick={triggerUploadDialog}
+              onLoadSample={loadSample}
+              seamDeltaLabel={seamDeltaLabel}
+            />
+            <div className="rounded-xl border border-[#E4E4E0] bg-white px-4 py-3">
+              <label htmlFor="project-name" className="mb-1.5 block text-sm font-semibold">Nama proyek</label>
+              <input
+                id="project-name"
+                type="text"
+                maxLength={120}
+                value={projectName}
+                onChange={(event) => setProjectName(event.target.value)}
+                placeholder="Mis. Mural Lobi Krearte"
+                className="w-full rounded-lg border border-[#D4D4CE] px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-[#00728A]"
+              />
+            </div>
+          </div>
 
           <PlannerControls
             unit={unit}
@@ -483,6 +500,9 @@ export default function App() {
         <Suspense fallback={<div role="status" className="fixed bottom-4 right-4 z-50 rounded bg-white p-3 shadow">Loading guide…</div>}>
           <PrintableGuideModal
             open={showPrintGuide}
+            projectName={projectName.trim()}
+            language={printLanguage}
+            onLanguageChange={setPrintLanguage}
             onClose={() => setShowPrintGuide(false)}
             wallWidthCm={wallWidthCm}
             wallHeightCm={wallHeightCm}
