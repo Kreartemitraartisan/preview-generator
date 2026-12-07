@@ -1,0 +1,8 @@
+{
+  "name": "Mural Layout Planner",
+  "description": "Private interactive large-format wall mural layout planner for exact aspect ratio preview, adjustable vertical composition zones, no-crop artwork fitting, and seamless left/right extension inspection.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
