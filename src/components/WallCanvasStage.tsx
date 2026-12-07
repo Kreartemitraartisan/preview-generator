@@ -23,7 +23,6 @@ import {
   type Unit,
   type ZoneMetrics,
   type ZoneSplits,
-  clampZoneSplits,
   convertToCm,
   fitAspectBoxToStage,
   formatDimension,
@@ -39,13 +38,13 @@ interface WallCanvasStageProps {
   onViewChange: (view: PlannerView) => void;
   splits: ZoneSplits;
   zoneMetrics: ZoneMetrics;
-  onSplitsChange: (next: ZoneSplits) => void;
   showZones: boolean;
   onToggleZones: () => void;
   areaLocked: boolean;
   showPanelOverlay: boolean;
   onTogglePanelOverlay: () => void;
   panelPlan: PanelPlanSummary;
+  onMovePanelDivider: (index: number, xCm: number) => void;
   onOpenPrintGuide: () => void;
   artwork: ArtworkInfo | null;
   placement: ArtworkPlacement | null;
@@ -61,8 +60,6 @@ interface WallCanvasStageProps {
   seamDeltaLabel: string | null;
 }
 
-type DragTarget = 'top' | 'bottom' | null;
-
 export const WallCanvasStage: React.FC<WallCanvasStageProps> = ({
   wallWidth,
   wallHeight,
@@ -73,13 +70,13 @@ export const WallCanvasStage: React.FC<WallCanvasStageProps> = ({
   onViewChange,
   splits,
   zoneMetrics,
-  onSplitsChange,
   showZones,
   onToggleZones,
   areaLocked,
   showPanelOverlay,
   onTogglePanelOverlay,
   panelPlan,
+  onMovePanelDivider,
   onOpenPrintGuide,
   artwork,
   placement,
@@ -102,7 +99,7 @@ export const WallCanvasStage: React.FC<WallCanvasStageProps> = ({
     width: 800,
     height: 460,
   });
-  const [dragTarget, setDragTarget] = useState<DragTarget>(null);
+  const dividerGrabOffset = useRef(0);
   const [imgError, setImgError] = useState(false);
   const [seamDragging, setSeamDragging] = useState(false);
   const seamDragStartRef = useRef<{ y: number; startPan: number }>({ y: 0, startPan: 50 });
@@ -160,72 +157,6 @@ export const WallCanvasStage: React.FC<WallCanvasStageProps> = ({
     const wingW = mainW * wingFraction;
     return { totalW, totalH, mainW, wingW };
   }, [boxSize, wingFraction]);
-
-  const handleDividerPointerDown = (target: 'top' | 'bottom') => (e: React.PointerEvent) => {
-    if (areaLocked) return;
-    e.preventDefault();
-    e.stopPropagation();
-    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-    setDragTarget(target);
-  };
-
-  const handleDividerPointerMove = (e: React.PointerEvent) => {
-    if (areaLocked || !dragTarget || !wallBoxRef.current) return;
-    const rect = wallBoxRef.current.getBoundingClientRect();
-    if (rect.height <= 0) return;
-
-    const rawPct = ((e.clientY - rect.top) / rect.height) * 100;
-
-    if (dragTarget === 'top') {
-      onSplitsChange(
-        clampZoneSplits({
-          topEndPct: rawPct,
-          bottomStartPct: splits.bottomStartPct,
-        })
-      );
-    } else {
-      onSplitsChange(
-        clampZoneSplits({
-          topEndPct: splits.topEndPct,
-          bottomStartPct: rawPct,
-        })
-      );
-    }
-  };
-
-  const handleDividerPointerUp = (e: React.PointerEvent) => {
-    if (dragTarget) {
-      try {
-        (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId);
-      } catch {
-        // Ignore
-      }
-      setDragTarget(null);
-    }
-  };
-
-  const handleDividerKeyDown = (target: 'top' | 'bottom') => (e: React.KeyboardEvent) => {
-    if (areaLocked) return;
-    const step = e.shiftKey ? 5 : 1;
-    if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
-    e.preventDefault();
-    const delta = e.key === 'ArrowUp' ? -step : step;
-    if (target === 'top') {
-      onSplitsChange(
-        clampZoneSplits({
-          topEndPct: splits.topEndPct + delta,
-          bottomStartPct: splits.bottomStartPct,
-        })
-      );
-    } else {
-      onSplitsChange(
-        clampZoneSplits({
-          topEndPct: splits.topEndPct,
-          bottomStartPct: splits.bottomStartPct + delta,
-        })
-      );
-    }
-  };
 
   const handleSeamPointerDown = (e: React.PointerEvent) => {
     if (seamZoom === 1) return;
@@ -293,21 +224,66 @@ export const WallCanvasStage: React.FC<WallCanvasStageProps> = ({
     );
   };
 
-  const renderZoneOverlay = (interactive: boolean, showLabels: boolean) => {
+  const renderPanelDividers = () => {
+    if (!showPanelOverlay || areaLocked) return null;
+
+    return panelPlan.verticalDividers.map(({ xCm, minCm, maxCm }, index) => {
+      if (maxCm - minCm < 1e-6) return null;
+      const move = (next: number) => onMovePanelDivider(index, Math.max(minCm, Math.min(maxCm, next)));
+      return (
+        <div
+          key={index}
+          role="slider"
+          tabIndex={0}
+          aria-label={`Panel boundary P${index + 1}–P${index + 2}`}
+          aria-orientation="horizontal"
+          aria-valuemin={minCm}
+          aria-valuemax={maxCm}
+          aria-valuenow={xCm}
+          aria-valuetext={`${xCm.toFixed(1)} cm from the left edge`}
+          style={{ left: `${(xCm / widthCm) * 100}%` }}
+          className="absolute inset-y-0 z-30 w-6 -translate-x-1/2 touch-none cursor-ew-resize group outline-none"
+          onPointerDown={(event) => {
+            if (event.button !== 0) return;
+            event.preventDefault();
+            const rail = event.currentTarget.getBoundingClientRect();
+            dividerGrabOffset.current = event.clientX - (rail.left + rail.width / 2);
+            event.currentTarget.setPointerCapture(event.pointerId);
+          }}
+          onPointerMove={(event) => {
+            if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
+            const wall = wallBoxRef.current?.getBoundingClientRect();
+            if (!wall?.width) return;
+            const fraction = (event.clientX - wall.left - dividerGrabOffset.current) / wall.width;
+            move(Math.round(fraction * widthCm * 10) / 10);
+          }}
+          onKeyDown={(event) => {
+            const step = event.shiftKey ? 5 : 1;
+            const targets: Record<string, number> = {
+              ArrowLeft: xCm - step, ArrowRight: xCm + step, Home: minCm, End: maxCm,
+            };
+            const target = targets[event.key];
+            if (typeof target !== 'number') return;
+            event.preventDefault();
+            move(target);
+          }}
+        >
+          <div className="pointer-events-none absolute inset-y-0 left-1/2 border-l border-dashed border-violet-800" />
+          <span className="pointer-events-none absolute bottom-2 left-1/2 -translate-x-1/2 rounded border border-violet-300 bg-white px-1 py-0.5 text-violet-800 shadow-sm group-focus-visible:ring-2 group-focus-visible:ring-violet-600">
+            <GripHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+          </span>
+        </div>
+      );
+    });
+  };
+
+  const renderZoneOverlay = (showLabels: boolean) => {
     if (!showZones) return null;
-    const canDrag = interactive && !areaLocked;
 
     return (
       <div className="absolute inset-0 pointer-events-none z-20">
-        <div
-          className="absolute inset-x-0 top-0 bg-[#2563EB]/[0.04]"
-          style={{ height: `${zoneMetrics.topPct}%` }}
-        />
-        <div
-          className="absolute inset-x-0 bottom-0 bg-[#18181B]/[0.045]"
-          style={{ height: `${zoneMetrics.bottomPct}%` }}
-        />
-
+        <div className="absolute inset-x-0 border-t border-dashed border-[#52525B]/60" style={{ top: `${splits.topEndPct}%` }} />
+        <div className="absolute inset-x-0 border-t border-dashed border-[#52525B]/60" style={{ top: `${splits.bottomStartPct}%` }} />
         {showLabels && (
           <>
             <div
@@ -345,87 +321,6 @@ export const WallCanvasStage: React.FC<WallCanvasStageProps> = ({
           </>
         )}
 
-        {/* Top / Middle Boundary Rail */}
-        <div
-          role={canDrag ? 'slider' : undefined}
-          tabIndex={canDrag ? 0 : undefined}
-          aria-label={canDrag ? 'Top and middle zone boundary' : undefined}
-          aria-valuemin={canDrag ? 5 : undefined}
-          aria-valuemax={canDrag ? Math.round(splits.bottomStartPct - 5) : undefined}
-          aria-valuenow={canDrag ? Math.round(splits.topEndPct) : undefined}
-          onPointerDown={canDrag ? handleDividerPointerDown('top') : undefined}
-          onPointerMove={canDrag ? handleDividerPointerMove : undefined}
-          onPointerUp={canDrag ? handleDividerPointerUp : undefined}
-          onPointerCancel={canDrag ? handleDividerPointerUp : undefined}
-          onKeyDown={canDrag ? handleDividerKeyDown('top') : undefined}
-          style={{ top: `${splits.topEndPct}%`, touchAction: canDrag ? 'none' : 'auto' }}
-          className={`absolute inset-x-0 -translate-y-1/2 flex items-center ${
-            canDrag
-              ? 'h-11 pointer-events-auto cursor-ns-resize group focus:outline-none'
-              : 'h-px pointer-events-none'
-          }`}
-        >
-          <div
-            className={`w-full transition-colors ${
-              dragTarget === 'top'
-                ? 'h-[2px] bg-[#2563EB]'
-                : 'h-[1.5px] bg-[#2563EB]/85 group-hover:bg-[#2563EB]'
-            }`}
-          />
-          {canDrag && (
-            <div
-              className={`absolute right-2 sm:right-3 flex items-center gap-1 px-2 py-1 rounded-md text-[10px] font-mono tabular-nums shadow-sm border transition-transform ${
-                dragTarget === 'top'
-                  ? 'bg-[#2563EB] text-white border-[#1D4ED8] scale-105'
-                  : 'bg-white text-[#18181B] border-[#D4D4CE] group-hover:border-[#2563EB]'
-              }`}
-            >
-              <GripHorizontal className="w-3 h-3 shrink-0" aria-hidden="true" />
-              <span>{splits.topEndPct.toFixed(0)}%</span>
-            </div>
-          )}
-        </div>
-
-        {/* Middle / Bottom Boundary Rail */}
-        <div
-          role={canDrag ? 'slider' : undefined}
-          tabIndex={canDrag ? 0 : undefined}
-          aria-label={canDrag ? 'Middle and bottom zone boundary' : undefined}
-          aria-valuemin={canDrag ? Math.round(splits.topEndPct + 5) : undefined}
-          aria-valuemax={canDrag ? 95 : undefined}
-          aria-valuenow={canDrag ? Math.round(splits.bottomStartPct) : undefined}
-          onPointerDown={canDrag ? handleDividerPointerDown('bottom') : undefined}
-          onPointerMove={canDrag ? handleDividerPointerMove : undefined}
-          onPointerUp={canDrag ? handleDividerPointerUp : undefined}
-          onPointerCancel={canDrag ? handleDividerPointerUp : undefined}
-          onKeyDown={canDrag ? handleDividerKeyDown('bottom') : undefined}
-          style={{ top: `${splits.bottomStartPct}%`, touchAction: canDrag ? 'none' : 'auto' }}
-          className={`absolute inset-x-0 -translate-y-1/2 flex items-center ${
-            canDrag
-              ? 'h-11 pointer-events-auto cursor-ns-resize group focus:outline-none'
-              : 'h-px pointer-events-none'
-          }`}
-        >
-          <div
-            className={`w-full transition-colors ${
-              dragTarget === 'bottom'
-                ? 'h-[2px] bg-[#2563EB]'
-                : 'h-[1.5px] bg-[#2563EB]/85 group-hover:bg-[#2563EB]'
-            }`}
-          />
-          {canDrag && (
-            <div
-              className={`absolute right-2 sm:right-3 flex items-center gap-1 px-2 py-1 rounded-md text-[10px] font-mono tabular-nums shadow-sm border transition-transform ${
-                dragTarget === 'bottom'
-                  ? 'bg-[#2563EB] text-white border-[#1D4ED8] scale-105'
-                  : 'bg-white text-[#18181B] border-[#D4D4CE] group-hover:border-[#2563EB]'
-              }`}
-            >
-              <GripHorizontal className="w-3 h-3 shrink-0" aria-hidden="true" />
-              <span>{splits.bottomStartPct.toFixed(0)}%</span>
-            </div>
-          )}
-        </div>
       </div>
     );
   };
@@ -621,11 +516,11 @@ export const WallCanvasStage: React.FC<WallCanvasStageProps> = ({
             style={{ top: `${offsetY}px`, height: `${scaledH}px` }}
           >
             <div
-              className="absolute inset-x-0 h-[1.5px] bg-[#2563EB]/80"
+              className="absolute inset-x-0 h-[1.5px] bg-[#52525B]/60"
               style={{ top: `${splits.topEndPct}%` }}
             />
             <div
-              className="absolute inset-x-0 h-[1.5px] bg-[#2563EB]/80"
+              className="absolute inset-x-0 h-[1.5px] bg-[#52525B]/60"
               style={{ top: `${splits.bottomStartPct}%` }}
             />
           </div>
@@ -691,6 +586,7 @@ export const WallCanvasStage: React.FC<WallCanvasStageProps> = ({
             </button>
           )}
 
+          {(activeView !== 'composition' || panelPlan.orientationMode === 'mixed') && (
           <button
             type="button"
             onClick={onToggleZones}
@@ -704,6 +600,7 @@ export const WallCanvasStage: React.FC<WallCanvasStageProps> = ({
             <span className="hidden sm:inline">{showZones ? 'Hide Zones' : 'Show Zones'}</span>
             <span className="sm:hidden">Zones</span>
           </button>
+          )}
 
           <button
             type="button"
@@ -819,7 +716,8 @@ export const WallCanvasStage: React.FC<WallCanvasStageProps> = ({
             )}
 
             {renderPanelOverlay()}
-            {renderZoneOverlay(true, true)}
+            {renderPanelDividers()}
+            {panelPlan.orientationMode === 'mixed' && renderZoneOverlay(true)}
           </div>
         )}
 
@@ -833,7 +731,7 @@ export const WallCanvasStage: React.FC<WallCanvasStageProps> = ({
             className="relative bg-white border border-[#18181B]/75 shadow-sm overflow-hidden"
           >
             {renderExtensionsContent()}
-            {renderZoneOverlay(true, false)}
+            {renderZoneOverlay(false)}
           </div>
         )}
 
@@ -874,12 +772,17 @@ export const WallCanvasStage: React.FC<WallCanvasStageProps> = ({
                       : 'Overflow preview (proportional scale)'}
                 </span>
               ) : (
-                <span>No artwork loaded · Drag blue lines to adjust zones</span>
+                <span>No artwork loaded</span>
               )}
             </div>
-            <div className="font-mono tabular-nums text-[#18181B]">
-              Zones {zoneMetrics.topPct}% / {zoneMetrics.middlePct}% / {zoneMetrics.bottomPct}%
-            </div>
+            {panelPlan.orientationMode === 'mixed' && (
+              <div className="font-mono tabular-nums text-[#18181B]">
+                Zones {zoneMetrics.topPct}% / {zoneMetrics.middlePct}% / {zoneMetrics.bottomPct}%
+              </div>
+            )}
+            {showPanelOverlay && !areaLocked && panelPlan.verticalDividers.some((divider) => divider.maxCm - divider.minCm >= 1e-6) && (
+              <span>Drag panel handles left or right</span>
+            )}
           </>
         )}
 

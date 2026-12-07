@@ -82,6 +82,7 @@ export default function App() {
   const [orientationMode, setOrientationMode] = useState<PanelOrientationMode>('vertical');
   const [overlapCm, setOverlapCm] = useState<number>(2);
   const [trimBleedCm, setTrimBleedCm] = useState<number>(2);
+  const [manualDividers, setManualDividers] = useState<{ layout: string; positions: number[] } | null>(null);
   const [showPanelOverlay, setShowPanelOverlay] = useState<boolean>(true);
 
   const [aiLoading, setAiLoading] = useState<boolean>(false);
@@ -218,6 +219,9 @@ export default function App() {
     [materials, selectedMaterialId]
   );
 
+  const dividerLayout = JSON.stringify([selectedMaterial.id, wallWidthCm, overlapCm, trimBleedCm]);
+  const dividerPositions = manualDividers?.layout === dividerLayout ? manualDividers.positions : undefined;
+
   const activePlan = useMemo(
     () =>
       computePanelPlan(
@@ -227,9 +231,10 @@ export default function App() {
         selectedMaterial,
         orientationMode,
         overlapCm,
-        trimBleedCm
+        trimBleedCm,
+        dividerPositions
       ),
-    [wallWidthCm, wallHeightCm, splits, selectedMaterial, orientationMode, overlapCm, trimBleedCm]
+    [wallWidthCm, wallHeightCm, splits, selectedMaterial, orientationMode, overlapCm, trimBleedCm, dividerPositions]
   );
 
   const handleAddMaterial = (mat: Omit<MaterialSpec, 'id'>) => {
@@ -384,13 +389,16 @@ export default function App() {
             onViewChange={setActiveView}
             splits={splits}
             zoneMetrics={zoneMetrics}
-            onSplitsChange={setSplits}
             showZones={showZones}
             onToggleZones={() => setShowZones((prev) => !prev)}
             areaLocked={areaLocked}
             showPanelOverlay={showPanelOverlay}
             onTogglePanelOverlay={() => setShowPanelOverlay((prev) => !prev)}
             panelPlan={activePlan}
+            onMovePanelDivider={(index, xCm) => {
+              const positions = activePlan.verticalDividers.map((divider, i) => i === index ? xCm : divider.xCm);
+              setManualDividers({ layout: dividerLayout, positions });
+            }}
             onOpenPrintGuide={handleOpenPrintGuide}
             artwork={artwork}
             placement={placement}

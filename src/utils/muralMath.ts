@@ -380,6 +380,12 @@ export interface MuralPanel {
   overlapCm: number;
 }
 
+export interface PanelDivider {
+  xCm: number;
+  minCm: number;
+  maxCm: number;
+}
+
 export interface PanelPlanSummary {
   materialId: string;
   materialName: string;
@@ -389,6 +395,7 @@ export interface PanelPlanSummary {
   installationAllowed: boolean;
   rollLengthEstimated: boolean;
   panels: MuralPanel[];
+  verticalDividers: PanelDivider[];
   panelCount: number;
   verticalCount: number;
   horizontalCount: number;
@@ -458,7 +465,8 @@ function generatePanelsForBand(
   wallHeightCm: number,
   material: MaterialSpec,
   overlapCm: number,
-  trimBleedCm: number
+  trimBleedCm: number,
+  dividerPositions?: readonly number[]
 ): { panels: Omit<MuralPanel, 'id' | 'index'>[]; internalSeams: number; neededSplice: boolean } {
   const printWidth = material.printWidthCm ?? material.rollWidthCm;
   const rollLengthCm = material.rollLengthM * 100;
@@ -471,14 +479,24 @@ function generatePanelsForBand(
   const rows = countEqualCuts(
     band.heightCm, (vertical ? rollLengthCm : printWidth) - 2 * overlapCm, topBleed, bottomBleed
   );
-  const coverW = band.widthCm / cols;
+  const equalColumnWidth = band.widthCm / cols;
+  const requestedEdges = dividerPositions && [0, ...dividerPositions, band.widthCm];
+  const edges = requestedEdges?.length === cols + 1 &&
+    requestedEdges.slice(1).every((edge, i) => {
+      const maxWidth = printWidth - 2 * overlapCm
+        - (i === 0 ? trimBleedCm : 0) - (i === cols - 1 ? trimBleedCm : 0);
+      const width = edge - requestedEdges[i];
+      return width > 0 && width <= maxWidth + 1e-8;
+    }) ? requestedEdges : undefined;
   const coverH = band.heightCm / rows;
   const panels: Omit<MuralPanel, 'id' | 'index'>[] = [];
 
   for (let i = 0; i < cols * rows; i++) {
     const c = vertical ? Math.floor(i / rows) : i % cols;
     const r = vertical ? i % rows : Math.floor(i / cols);
-    const xCm = band.xCm + c * coverW;
+    const colStart = edges?.[c] ?? c * equalColumnWidth;
+    const coverW = edges ? edges[c + 1] - colStart : equalColumnWidth;
+    const xCm = band.xCm + colStart;
     const yCm = band.yCm + r * coverH;
     const cutW = coverW + 2 * overlapCm + (c === 0 ? trimBleedCm : 0) + (c === cols - 1 ? trimBleedCm : 0);
     const cutH = coverH + 2 * overlapCm + (r === 0 ? topBleed : 0) + (r === rows - 1 ? bottomBleed : 0);
@@ -514,7 +532,8 @@ function buildSummaryFromBands(
   material: MaterialSpec,
   orientationMode: PanelOrientationMode,
   overlapCm: number,
-  trimBleedCm: number
+  trimBleedCm: number,
+  dividerPositions?: readonly number[]
 ): PanelPlanSummary {
   const rawPanels: Omit<MuralPanel, 'id' | 'index'>[] = [];
   let seamCount = Math.max(0, bands.length - 1); // Horizontal zone seams between bands
@@ -527,7 +546,8 @@ function buildSummaryFromBands(
       wallHeightCm,
       material,
       overlapCm,
-      trimBleedCm
+      trimBleedCm,
+      dividerPositions
     );
     rawPanels.push(...res.panels);
     seamCount += res.internalSeams;
@@ -595,15 +615,32 @@ function buildSummaryFromBands(
     notes.push(`Combines ${verticalCount} vertical & ${horizontalCount} horizontal landscape panels by zone.`);
   }
 
+  const printWidthCm = material.printWidthCm ?? material.rollWidthCm;
+  const columns = orientationMode === 'vertical' && !material.nonJoin
+    ? panels.filter((panel) => panel.yCm === 0)
+    : [];
+  const verticalDividers = columns.slice(1).map((right, i) => {
+    const left = columns[i];
+    const rightEnd = right.xCm + right.coverWidthCm;
+    const leftMax = printWidthCm - 2 * overlapCm - (i === 0 ? trimBleedCm : 0);
+    const rightMax = printWidthCm - 2 * overlapCm - (i === columns.length - 2 ? trimBleedCm : 0);
+    return {
+      xCm: right.xCm,
+      minCm: Math.max(left.xCm + 1, rightEnd - rightMax),
+      maxCm: Math.min(rightEnd - 1, left.xCm + leftMax),
+    };
+  });
+
   return {
     materialId: material.id,
     materialName: material.name,
     orientationMode,
     overlapCm,
-    printWidthCm: material.printWidthCm ?? material.rollWidthCm,
+    printWidthCm,
     installationAllowed: !material.nonJoin || panels.length === 1,
     rollLengthEstimated: Boolean(material.category),
     panels,
+    verticalDividers,
     panelCount: panels.length,
     verticalCount,
     horizontalCount,
@@ -632,7 +669,8 @@ export function computePanelPlan(
   material: MaterialSpec,
   orientationMode: PanelOrientationMode,
   overlapCm = 2,
-  trimBleedCm = 2
+  trimBleedCm = 2,
+  dividerPositions?: readonly number[]
 ): PanelPlanSummary {
   overlapCm = material.nonJoin ? 0 : Math.max(0, Math.min(5, overlapCm));
   trimBleedCm = Math.max(0, Math.min(5, trimBleedCm));
@@ -655,7 +693,8 @@ export function computePanelPlan(
       material,
       'vertical',
       overlapCm,
-      trimBleedCm
+      trimBleedCm,
+      dividerPositions
     );
   }
 

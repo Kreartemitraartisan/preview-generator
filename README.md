@@ -43,3 +43,8 @@ bleed, and respect the selected material's printable width.
 Catalog roll lengths are estimated at 15 m until confirmed. The Linen entry
 is unavailable for planning while its dimensions are unconfirmed. Gold
 Metallic requires a single unjoined panel.
+
+In Vertical mode, drag the purple panel handles left or right to resize
+neighboring panels. The handles stop at the selected printable width, and the
+guide uses the adjusted cut dimensions. Mixed mode keeps its composition
+zones in the controls.

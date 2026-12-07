@@ -213,15 +213,18 @@ export const PrintableGuideModal: React.FC<PrintableGuideModalProps> = ({
                   )}
                 </div>
 
-                {/* Zone Reference Hairlines */}
-                <div
-                  className="absolute inset-x-0 border-t border-dashed border-[#2563EB] pointer-events-none"
-                  style={{ top: `${splits.topEndPct}%` }}
-                />
-                <div
-                  className="absolute inset-x-0 border-t border-dashed border-[#2563EB] pointer-events-none"
-                  style={{ top: `${splits.bottomStartPct}%` }}
-                />
+                {plan.orientationMode === 'mixed' && (
+                  <>
+                    <div
+                      className="absolute inset-x-0 border-t border-dashed border-[#52525B]/60 pointer-events-none"
+                      style={{ top: `${splits.topEndPct}%` }}
+                    />
+                    <div
+                      className="absolute inset-x-0 border-t border-dashed border-[#52525B]/60 pointer-events-none"
+                      style={{ top: `${splits.bottomStartPct}%` }}
+                    />
+                  </>
+                )}
 
                 {/* Panel Cuts & Numbering */}
                 {plan.panels.map((p) => (
