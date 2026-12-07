@@ -62,19 +62,13 @@ export const PrintableGuideModal: React.FC<PrintableGuideModalProps> = ({
 
   const instructions: string[] = [
     `Verify the wall surface is clean, dry, primed, and matches the locked dimensions of ${displayW} × ${displayH} (${plan.wallAreaSqM.toFixed(2)} m²).`,
-    plan.orientationMode === 'horizontal'
-      ? `Snap a horizontal laser or chalk level line across the wall width at ${formatNumber(plan.panels[0]?.coverHeightCm ?? wallHeightCm, 'cm')} cm from the ceiling to keep Landscape Panel P1 perfectly level.`
-      : plan.orientationMode === 'mixed'
-        ? `Mark the horizontal composition zone lines on the wall (${zoneMetrics.topPct}% Top / ${zoneMetrics.middlePct}% Middle / ${zoneMetrics.bottomPct}% Base) with a laser level before hanging mixed horizontal and vertical panels.`
-        : `Snap a vertical plumb line ${formatNumber(plan.panels[0]?.coverWidthCm ?? wallWidthCm, 'cm')} cm from the left starting corner so Vertical Drop P1 hangs straight.`,
+    plan.orientationMode === 'mixed'
+      ? `Mark the horizontal composition zone lines on the wall (${zoneMetrics.topPct}% Top / ${zoneMetrics.middlePct}% Mid / ${zoneMetrics.bottomPct}% Base) with a laser level before hanging mixed horizontal and vertical panels.`
+      : `Snap a vertical plumb line ${formatNumber(plan.panels[0]?.coverWidthCm ?? wallWidthCm, 'cm')} cm from the left starting corner so Vertical Drop P1 hangs straight.`,
     `Lay out all ${plan.panelCount} numbered panels (P1–P${plan.panelCount}) in order on a clean floor to verify artwork continuity and ${overlapCm > 0 ? `${overlapCm} cm overlap per panel edge` : 'butt-joint edges'} before applying adhesive.`,
-    plan.orientationMode === 'horizontal'
-      ? 'Hang panels from top to bottom (P1 downward), smoothing air pockets outward from center with a soft felt squeegee.'
-      : plan.orientationMode === 'mixed'
-        ? 'Install full-width horizontal band panels first along the laser zone line, then hang vertical drops aligning key horizon features across the zone seam.'
-        : 'Hang panels sequentially from left to right (P1 → P' +
-          plan.panelCount +
-          '), aligning middle focal horizon features across each vertical seam.',
+    plan.orientationMode === 'mixed'
+      ? 'Install full-width horizontal band panels first along the laser zone line, then hang vertical drops aligning key horizon features across the zone seam.'
+      : `Hang panels sequentially from left to right (P1 → P${plan.panelCount}), aligning middle focal horizon features across each vertical seam.`,
     overlapCm > 0
       ? `Each panel has ${overlapCm} cm allowance per edge (${overlapCm * 2} cm where two untrimmed panels meet). Align the panel layout at each seam and trim ${trimBleedCm} cm perimeter bleed cleanly with a sharp snap-off blade.`
       : `Butt adjacent panel edges flush without stretching and trim the ${trimBleedCm} cm outer bleed cleanly at ceiling, baseboard, and side returns.`,
@@ -245,7 +239,7 @@ export const PrintableGuideModal: React.FC<PrintableGuideModalProps> = ({
                     <div className="relative inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-white/95 border border-[#18181B]/25 text-[10px] sm:text-xs font-mono font-semibold text-[#18181B] shadow-2xs">
                       <span>{p.id}</span>
                       {p.orientation === 'vertical' ? (
-                        <ArrowDown className="w-3 h-3 text-[#52525B]" aria-hidden="true" />
+                        <ArrowDown className="w-3 h-3 text-[#2563EB]" aria-hidden="true" />
                       ) : (
                         <ArrowRight className="w-3 h-3 text-[#0D9488]" aria-hidden="true" />
                       )}

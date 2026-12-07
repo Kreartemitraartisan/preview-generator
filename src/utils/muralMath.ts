@@ -310,7 +310,7 @@ export function fitAspectBoxToStage(
 // Panel Mix, Material Roll Optimization & Print Guide Geometry
 // ============================================================================
 
-export type PanelOrientationMode = 'horizontal' | 'mixed';
+export type PanelOrientationMode = 'vertical' | 'mixed';
 
 export interface MaterialSpec {
   id: string;
@@ -638,12 +638,12 @@ export function computePanelPlan(
   trimBleedCm = Math.max(0, Math.min(5, trimBleedCm));
   const zones = computeZoneMetrics(wallHeightCm, splits);
 
-  if (orientationMode === 'horizontal') {
+  if (orientationMode === 'vertical') {
     return buildSummaryFromBands(
       [
         {
-          zoneLabel: 'Full Width Landscape',
-          orientation: 'horizontal',
+          zoneLabel: 'Full Height Drop',
+          orientation: 'vertical',
           xCm: 0,
           yCm: 0,
           widthCm: wallWidthCm,
@@ -653,7 +653,7 @@ export function computePanelPlan(
       wallWidthCm,
       wallHeightCm,
       material,
-      'horizontal',
+      'vertical',
       overlapCm,
       trimBleedCm
     );
@@ -733,7 +733,7 @@ export function evaluateAllMaterialPlans(
   overlapCm = 2,
   trimBleedCm = 2
 ): PanelPlanSummary[] {
-  const modes: PanelOrientationMode[] = ['horizontal', 'mixed'];
+  const modes: PanelOrientationMode[] = ['vertical', 'mixed'];
   const results: PanelPlanSummary[] = [];
   for (const mat of materials) {
     for (const mode of modes) {

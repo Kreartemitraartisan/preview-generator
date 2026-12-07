@@ -21,7 +21,7 @@ interface CandidateSummaryInput {
   overlapCm?: number;
   rollLengthEstimated?: boolean;
   rollLengthM: number;
-  orientationMode: 'horizontal' | 'mixed';
+  orientationMode: 'vertical' | 'mixed';
   panelCount: number;
   verticalCount: number;
   horizontalCount: number;
@@ -74,7 +74,7 @@ function isValidRequestBody(body: unknown): body is SuggestPanelsRequest {
       typeof cand.materialId !== 'string' ||
       typeof cand.materialName !== 'string' ||
       typeof cand.orientationMode !== 'string' ||
-      !['horizontal', 'mixed'].includes(cand.orientationMode) ||
+      !['vertical', 'mixed'].includes(cand.orientationMode) ||
       typeof cand.rollsNeeded !== 'number' ||
       typeof cand.rollWastePct !== 'number'
     ) {
@@ -150,7 +150,7 @@ async function createApp() {
         contents: prompt,
         config: {
           systemInstruction:
-            'You are a large-format mural & wallpaper production specialist. Analyze exact roll math, material lengths, customer area, waste percentages, and panel orientation (horizontal landscape panels or zone-based mixed panels). Always choose an exact materialId and orientationMode present in the provided candidates list. Keep headline concise (under 14 words), reasoning 2-3 practical sentences citing real numbers from the candidates, and installationTip 1 actionable sentence.',
+            'You are a large-format mural & wallpaper production specialist. Analyze exact roll math, material lengths, customer area, waste percentages, and panel orientation (vertical drops or zone-based mixed panels). Always choose an exact materialId and orientationMode present in the provided candidates list. Keep headline concise (under 14 words), reasoning 2-3 practical sentences citing real numbers from the candidates, and installationTip 1 actionable sentence.',
           responseMimeType: 'application/json',
           responseSchema: {
             type: Type.OBJECT,
@@ -161,7 +161,7 @@ async function createApp() {
               },
               recommendedOrientation: {
                 type: Type.STRING,
-                description: 'One of: horizontal or mixed.',
+                description: 'One of: vertical or mixed.',
               },
               headline: {
                 type: Type.STRING,
@@ -196,10 +196,10 @@ async function createApp() {
         installationTip: string;
       };
 
-      const validOrientation = ['horizontal', 'mixed'].includes(
+      const validOrientation = ['vertical', 'mixed'].includes(
         parsed.recommendedOrientation
       )
-        ? (parsed.recommendedOrientation as 'horizontal' | 'mixed')
+        ? (parsed.recommendedOrientation as 'vertical' | 'mixed')
         : candidates[0].orientationMode;
 
       const matchedCandidate =

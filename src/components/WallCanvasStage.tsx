@@ -281,7 +281,7 @@ export const WallCanvasStage: React.FC<WallCanvasStageProps> = ({
               <div className="relative inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-white/90 border border-[#D4D4CE] text-[10px] font-mono font-semibold text-[#18181B] shadow-2xs">
                 <span>{p.id}</span>
                 {isVertical ? (
-                  <ArrowDown className="w-2.5 h-2.5 text-[#52525B]" aria-hidden="true" />
+                  <ArrowDown className="w-2.5 h-2.5 text-[#2563EB]" aria-hidden="true" />
                 ) : (
                   <ArrowRight className="w-2.5 h-2.5 text-[#0D9488]" aria-hidden="true" />
                 )}

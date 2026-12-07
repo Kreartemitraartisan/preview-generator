@@ -32,3 +32,14 @@ with the `dist` directory to keep the AI endpoint and HTTP cache policy active.
 When using a CDN or reverse proxy, preserve the response cache headers and
 the `Vary: Accept-Encoding` header. Keep previous fingerprinted assets
 available during rolling deploys so open tabs can still load the print guide.
+
+## Panel overlap and materials
+
+The violet outline marks the overlap allowance on all four edges of each
+panel. At the default 2 cm per edge, two adjacent untrimmed panels share
+4 cm. Cut dimensions include this allowance and any separate outer trim
+bleed, and respect the selected material's printable width.
+
+Catalog roll lengths are estimated at 15 m until confirmed. The Linen entry
+is unavailable for planning while its dimensions are unconfirmed. Gold
+Metallic requires a single unjoined panel.

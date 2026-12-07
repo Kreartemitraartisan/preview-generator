@@ -599,7 +599,7 @@ export const PlannerControls: React.FC<PlannerControlsProps> = ({
             <div className="grid grid-cols-2 gap-1 p-1 bg-[#F4F4F2] rounded-lg border border-[#E4E4E0]">
               {(
                 [
-                  { id: 'horizontal', label: 'Landscape' },
+                  { id: 'vertical', label: 'Vertical' },
                   { id: 'mixed', label: 'Mixed Mix' },
                 ] as Array<{ id: PanelOrientationMode; label: string }>
               ).map((m) => (

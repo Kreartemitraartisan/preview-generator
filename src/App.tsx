@@ -79,7 +79,7 @@ export default function App() {
 
   const [materials, setMaterials] = useState<MaterialSpec[]>(DEFAULT_MATERIALS);
   const [selectedMaterialId, setSelectedMaterialId] = useState<string>(DEFAULT_MATERIALS[0].id);
-  const [orientationMode, setOrientationMode] = useState<PanelOrientationMode>('horizontal');
+  const [orientationMode, setOrientationMode] = useState<PanelOrientationMode>('vertical');
   const [overlapCm, setOverlapCm] = useState<number>(2);
   const [trimBleedCm, setTrimBleedCm] = useState<number>(2);
   const [showPanelOverlay, setShowPanelOverlay] = useState<boolean>(true);
