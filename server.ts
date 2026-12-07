@@ -17,8 +17,11 @@ interface CandidateSummaryInput {
   materialId: string;
   materialName: string;
   rollWidthCm: number;
+  printWidthCm?: number;
+  overlapCm?: number;
+  rollLengthEstimated?: boolean;
   rollLengthM: number;
-  orientationMode: 'vertical' | 'horizontal' | 'mixed';
+  orientationMode: 'horizontal' | 'mixed';
   panelCount: number;
   verticalCount: number;
   horizontalCount: number;
@@ -71,7 +74,7 @@ function isValidRequestBody(body: unknown): body is SuggestPanelsRequest {
       typeof cand.materialId !== 'string' ||
       typeof cand.materialName !== 'string' ||
       typeof cand.orientationMode !== 'string' ||
-      !['vertical', 'horizontal', 'mixed'].includes(cand.orientationMode) ||
+      !['horizontal', 'mixed'].includes(cand.orientationMode) ||
       typeof cand.rollsNeeded !== 'number' ||
       typeof cand.rollWastePct !== 'number'
     ) {
@@ -116,7 +119,9 @@ async function createApp() {
     const compactCandidates = candidates.map((c) => ({
       materialId: c.materialId,
       materialName: c.materialName,
-      rollSize: `${c.rollWidthCm}cm x ${c.rollLengthM}m`,
+      rollSize: `${c.rollWidthCm}cm x ${c.rollLengthM}m${c.rollLengthEstimated ? ' (estimated length)' : ''}`,
+      printWidthCm: c.printWidthCm ?? c.rollWidthCm,
+      overlapPerEdgeCm: c.overlapCm ?? overlapCm,
       orientationMode: c.orientationMode,
       panelCount: c.panelCount,
       split: `${c.verticalCount}V / ${c.horizontalCount}H`,
@@ -133,7 +138,7 @@ async function createApp() {
     const prompt = [
       `Customer wall dimensions: ${wallWidthCm.toFixed(1)} cm wide x ${wallHeightCm.toFixed(1)} cm tall (${wallAreaSqM.toFixed(2)} m²).`,
       `Composition zones: Top ${zones?.topPct ?? 30}%, Middle ${zones?.middlePct ?? 42}%, Bottom ${zones?.bottomPct ?? 28}%.`,
-      `Seam overlap: ${overlapCm} cm, Trim bleed per edge: ${trimBleedCm} cm.`,
+      `Requested overlap per panel edge: ${overlapCm} cm, Trim bleed per edge: ${trimBleedCm} cm.`,
       `Evaluated material & panel orientation candidates:`,
       JSON.stringify(compactCandidates, null, 2),
       `Select the single most effective (materialId, orientationMode) combination for material efficiency, minimal roll waste, fewer awkward splices/seams, and clean installation.`,
@@ -145,7 +150,7 @@ async function createApp() {
         contents: prompt,
         config: {
           systemInstruction:
-            'You are a large-format mural & wallpaper production specialist. Analyze exact roll math, material lengths, customer area, waste percentages, and panel orientation (vertical drops, horizontal landscape panels, or zone-based mixed panels). Always choose an exact materialId and orientationMode present in the provided candidates list. Keep headline concise (under 14 words), reasoning 2-3 practical sentences citing real numbers from the candidates, and installationTip 1 actionable sentence.',
+            'You are a large-format mural & wallpaper production specialist. Analyze exact roll math, material lengths, customer area, waste percentages, and panel orientation (horizontal landscape panels or zone-based mixed panels). Always choose an exact materialId and orientationMode present in the provided candidates list. Keep headline concise (under 14 words), reasoning 2-3 practical sentences citing real numbers from the candidates, and installationTip 1 actionable sentence.',
           responseMimeType: 'application/json',
           responseSchema: {
             type: Type.OBJECT,
@@ -156,7 +161,7 @@ async function createApp() {
               },
               recommendedOrientation: {
                 type: Type.STRING,
-                description: 'One of: vertical, horizontal, or mixed.',
+                description: 'One of: horizontal or mixed.',
               },
               headline: {
                 type: Type.STRING,
@@ -191,10 +196,10 @@ async function createApp() {
         installationTip: string;
       };
 
-      const validOrientation = ['vertical', 'horizontal', 'mixed'].includes(
+      const validOrientation = ['horizontal', 'mixed'].includes(
         parsed.recommendedOrientation
       )
-        ? (parsed.recommendedOrientation as 'vertical' | 'horizontal' | 'mixed')
+        ? (parsed.recommendedOrientation as 'horizontal' | 'mixed')
         : candidates[0].orientationMode;
 
       const matchedCandidate =

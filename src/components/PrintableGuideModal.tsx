@@ -1,3 +1,4 @@
+import { PanelOverlap } from './PanelOverlap';
 import React from 'react';
 import { ArrowDown, ArrowRight, Lock, Printer, X } from 'lucide-react';
 import {
@@ -66,7 +67,7 @@ export const PrintableGuideModal: React.FC<PrintableGuideModalProps> = ({
       : plan.orientationMode === 'mixed'
         ? `Mark the horizontal composition zone lines on the wall (${zoneMetrics.topPct}% Top / ${zoneMetrics.middlePct}% Middle / ${zoneMetrics.bottomPct}% Base) with a laser level before hanging mixed horizontal and vertical panels.`
         : `Snap a vertical plumb line ${formatNumber(plan.panels[0]?.coverWidthCm ?? wallWidthCm, 'cm')} cm from the left starting corner so Vertical Drop P1 hangs straight.`,
-    `Lay out all ${plan.panelCount} numbered panels (P1–P${plan.panelCount}) in order on a clean floor to verify artwork continuity and ${overlapCm > 0 ? `${overlapCm} cm seam overlaps` : 'butt-joint edges'} before applying adhesive.`,
+    `Lay out all ${plan.panelCount} numbered panels (P1–P${plan.panelCount}) in order on a clean floor to verify artwork continuity and ${overlapCm > 0 ? `${overlapCm} cm overlap per panel edge` : 'butt-joint edges'} before applying adhesive.`,
     plan.orientationMode === 'horizontal'
       ? 'Hang panels from top to bottom (P1 downward), smoothing air pockets outward from center with a soft felt squeegee.'
       : plan.orientationMode === 'mixed'
@@ -75,7 +76,7 @@ export const PrintableGuideModal: React.FC<PrintableGuideModalProps> = ({
           plan.panelCount +
           '), aligning middle focal horizon features across each vertical seam.',
     overlapCm > 0
-      ? `Overlap adjacent seams by ${overlapCm} cm (or perform a double-cut splice through both layers for an invisible butt seam) and trim ${trimBleedCm} cm perimeter bleed cleanly with a sharp snap-off blade.`
+      ? `Each panel has ${overlapCm} cm allowance per edge (${overlapCm * 2} cm where two untrimmed panels meet). Align the panel layout at each seam and trim ${trimBleedCm} cm perimeter bleed cleanly with a sharp snap-off blade.`
       : `Butt adjacent panel edges flush without stretching and trim the ${trimBleedCm} cm outer bleed cleanly at ceiling, baseboard, and side returns.`,
   ];
 
@@ -150,7 +151,7 @@ export const PrintableGuideModal: React.FC<PrintableGuideModalProps> = ({
               <div className="text-[#71717A]">Material</div>
               <div className="font-semibold mt-0.5">{plan.materialName}</div>
               <div className="font-mono tabular-nums text-[#52525B]">
-                {plan.rollWidthCm} cm × {plan.rollLengthM} m roll
+                {plan.rollWidthCm} cm material · {plan.printWidthCm} cm printable · {plan.rollLengthM} m roll{plan.rollLengthEstimated ? ' (estimate)' : ''}
               </div>
             </div>
             <div>
@@ -172,7 +173,7 @@ export const PrintableGuideModal: React.FC<PrintableGuideModalProps> = ({
             <div>
               <div className="text-[#71717A]">Seam & Bleed Spec</div>
               <div className="font-mono tabular-nums font-semibold mt-0.5">
-                {overlapCm} cm overlap · {trimBleedCm} cm bleed
+                {overlapCm} cm overlap per edge · {trimBleedCm} cm bleed
               </div>
               <div className="font-mono tabular-nums text-[#52525B]">
                 {plan.seamCount} internal {plan.seamCount === 1 ? 'seam' : 'seams'}
@@ -195,26 +196,28 @@ export const PrintableGuideModal: React.FC<PrintableGuideModalProps> = ({
 
             <div className="w-full flex justify-center border border-[#E4E4E0] rounded-lg p-3 sm:p-4 bg-[#FAF9F6]">
               <div
-                className="relative bg-white border-2 border-[#18181B] overflow-hidden w-full max-w-[680px]"
+                className="relative bg-white border-2 border-[#18181B] w-full max-w-[680px]"
                 style={{ aspectRatio: `${wallRatio}` }}
               >
-                {artwork && placement && (
-                  <img
-                    src={artwork.src}
-                    alt={artwork.name}
-                    referrerPolicy="no-referrer"
-                    style={{
-                      position: 'absolute',
-                      width: `${placement.widthPct}%`,
-                      height: `${placement.heightPct}%`,
-                      left: `${placement.leftPct}%`,
-                      top: `${placement.topPct}%`,
-                      maxWidth: 'none',
-                      maxHeight: 'none',
-                      opacity: 0.72,
-                    }}
-                  />
-                )}
+                <div className="absolute inset-0 overflow-hidden">
+                  {artwork && placement && (
+                    <img
+                      src={artwork.src}
+                      alt={artwork.name}
+                      referrerPolicy="no-referrer"
+                      style={{
+                        position: 'absolute',
+                        width: `${placement.widthPct}%`,
+                        height: `${placement.heightPct}%`,
+                        left: `${placement.leftPct}%`,
+                        top: `${placement.topPct}%`,
+                        maxWidth: 'none',
+                        maxHeight: 'none',
+                        opacity: 0.72,
+                      }}
+                    />
+                  )}
+                </div>
 
                 {/* Zone Reference Hairlines */}
                 <div
@@ -238,10 +241,11 @@ export const PrintableGuideModal: React.FC<PrintableGuideModalProps> = ({
                     }}
                     className="absolute border border-[#18181B]/70 flex flex-col items-center justify-center p-1 text-center bg-white/15"
                   >
-                    <div className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-white/95 border border-[#18181B]/25 text-[10px] sm:text-xs font-mono font-semibold text-[#18181B] shadow-2xs">
+                    <PanelOverlap panel={p} />
+                    <div className="relative inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-white/95 border border-[#18181B]/25 text-[10px] sm:text-xs font-mono font-semibold text-[#18181B] shadow-2xs">
                       <span>{p.id}</span>
                       {p.orientation === 'vertical' ? (
-                        <ArrowDown className="w-3 h-3 text-[#2563EB]" aria-hidden="true" />
+                        <ArrowDown className="w-3 h-3 text-[#52525B]" aria-hidden="true" />
                       ) : (
                         <ArrowRight className="w-3 h-3 text-[#0D9488]" aria-hidden="true" />
                       )}

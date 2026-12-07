@@ -79,8 +79,8 @@ export default function App() {
 
   const [materials, setMaterials] = useState<MaterialSpec[]>(DEFAULT_MATERIALS);
   const [selectedMaterialId, setSelectedMaterialId] = useState<string>(DEFAULT_MATERIALS[0].id);
-  const [orientationMode, setOrientationMode] = useState<PanelOrientationMode>('vertical');
-  const [overlapCm, setOverlapCm] = useState<number>(1.5);
+  const [orientationMode, setOrientationMode] = useState<PanelOrientationMode>('horizontal');
+  const [overlapCm, setOverlapCm] = useState<number>(2);
   const [trimBleedCm, setTrimBleedCm] = useState<number>(2);
   const [showPanelOverlay, setShowPanelOverlay] = useState<boolean>(true);
 
@@ -232,22 +232,6 @@ export default function App() {
     [wallWidthCm, wallHeightCm, splits, selectedMaterial, orientationMode, overlapCm, trimBleedCm]
   );
 
-  const allMaterialPlansForMode = useMemo(
-    () =>
-      materials.map((mat) =>
-        computePanelPlan(
-          wallWidthCm,
-          wallHeightCm,
-          splits,
-          mat,
-          orientationMode,
-          overlapCm,
-          trimBleedCm
-        )
-      ),
-    [materials, wallWidthCm, wallHeightCm, splits, orientationMode, overlapCm, trimBleedCm]
-  );
-
   const handleAddMaterial = (mat: Omit<MaterialSpec, 'id'>) => {
     const id = `custom-${Date.now()}`;
     setMaterials((prev) => [...prev, { ...mat, id }]);
@@ -267,6 +251,8 @@ export default function App() {
         overlapCm,
         trimBleedCm
       );
+      const viablePlans = allPlans.filter((plan) => plan.installationAllowed);
+      if (viablePlans.length > 48) viablePlans.sort((a, b) => b.efficiencyScore - a.efficiencyScore);
       const zonesPct = computeZoneMetrics(100, splits);
 
       const response = await fetch('/api/suggest-panels', {
@@ -283,10 +269,13 @@ export default function App() {
           },
           overlapCm,
           trimBleedCm,
-          candidates: allPlans.map((p) => ({
+          candidates: viablePlans.slice(0, 48).map((p) => ({
             materialId: p.materialId,
             materialName: p.materialName,
             rollWidthCm: p.rollWidthCm,
+            printWidthCm: p.printWidthCm,
+            overlapCm: p.overlapCm,
+            rollLengthEstimated: p.rollLengthEstimated,
             rollLengthM: p.rollLengthM,
             orientationMode: p.orientationMode,
             panelCount: p.panelCount,
@@ -326,6 +315,7 @@ export default function App() {
   };
 
   const handleOpenPrintGuide = () => {
+    if (!activePlan.installationAllowed) return;
     setAreaLocked(true);
     setShowPrintGuide(true);
   };
@@ -440,11 +430,11 @@ export default function App() {
             onAddMaterial={handleAddMaterial}
             orientationMode={orientationMode}
             onOrientationModeChange={setOrientationMode}
-            overlapCm={overlapCm}
+            overlapCm={activePlan.overlapCm}
+            overlapDisabled={Boolean(selectedMaterial.nonJoin)}
             onOverlapChange={setOverlapCm}
             trimBleedCm={trimBleedCm}
             onTrimBleedChange={setTrimBleedCm}
-            allMaterialPlansForMode={allMaterialPlansForMode}
             activePlan={activePlan}
             showPanelOverlay={showPanelOverlay}
             onTogglePanelOverlay={() => setShowPanelOverlay((prev) => !prev)}
@@ -494,7 +484,7 @@ export default function App() {
             splits={splits}
             zoneMetrics={computeZoneMetrics(wallHeightCm, splits)}
             plan={activePlan}
-            overlapCm={overlapCm}
+            overlapCm={activePlan.overlapCm}
             trimBleedCm={trimBleedCm}
             artwork={artwork}
             placement={placement}

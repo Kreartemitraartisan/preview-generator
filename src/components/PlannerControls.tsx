@@ -74,10 +74,10 @@ interface PlannerControlsProps {
   orientationMode: PanelOrientationMode;
   onOrientationModeChange: (mode: PanelOrientationMode) => void;
   overlapCm: number;
+  overlapDisabled: boolean;
   onOverlapChange: (cm: number) => void;
   trimBleedCm: number;
   onTrimBleedChange: (cm: number) => void;
-  allMaterialPlansForMode: PanelPlanSummary[];
   activePlan: PanelPlanSummary;
   showPanelOverlay: boolean;
   onTogglePanelOverlay: () => void;
@@ -153,10 +153,10 @@ export const PlannerControls: React.FC<PlannerControlsProps> = ({
   orientationMode,
   onOrientationModeChange,
   overlapCm,
+  overlapDisabled,
   onOverlapChange,
   trimBleedCm,
   onTrimBleedChange,
-  allMaterialPlansForMode,
   activePlan,
   showPanelOverlay,
   onTogglePanelOverlay,
@@ -199,6 +199,13 @@ export const PlannerControls: React.FC<PlannerControlsProps> = ({
   const [newMatLengthM, setNewMatLengthM] = useState('20');
   const [matFormError, setMatFormError] = useState<string | null>(null);
 
+  const materialGroups = new Map<string, MaterialSpec[]>();
+  for (const material of materials) {
+    const group = material.category ?? 'Custom';
+    const entries = materialGroups.get(group) ?? [];
+    entries.push(material);
+    materialGroups.set(group, entries);
+  }
   const areaSqM = calculateAreaSqMeters(wallWidth, wallHeight, unit);
   const areaSqFt = calculateAreaSqFeet(wallWidth, wallHeight, unit);
 
@@ -444,6 +451,7 @@ export const PlannerControls: React.FC<PlannerControlsProps> = ({
             <button
               type="button"
               onClick={onOpenPrintGuide}
+              disabled={!activePlan.installationAllowed}
               className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-3.5 rounded-lg bg-[#18181B] text-white text-xs font-medium hover:bg-[#27272A] transition-colors whitespace-nowrap"
             >
               <Printer className="w-3.5 h-3.5" aria-hidden="true" />
@@ -588,10 +596,9 @@ export const PlannerControls: React.FC<PlannerControlsProps> = ({
           {/* Panel Orientation Mode */}
           <div className="space-y-1.5">
             <span className="block text-xs font-medium text-[#52525B]">Panel Orientation</span>
-            <div className="grid grid-cols-3 gap-1 p-1 bg-[#F4F4F2] rounded-lg border border-[#E4E4E0]">
+            <div className="grid grid-cols-2 gap-1 p-1 bg-[#F4F4F2] rounded-lg border border-[#E4E4E0]">
               {(
                 [
-                  { id: 'vertical', label: 'Vertical' },
                   { id: 'horizontal', label: 'Landscape' },
                   { id: 'mixed', label: 'Mixed Mix' },
                 ] as Array<{ id: PanelOrientationMode; label: string }>
@@ -616,17 +623,18 @@ export const PlannerControls: React.FC<PlannerControlsProps> = ({
           <div className="grid grid-cols-2 gap-2.5 text-xs">
             <div>
               <label htmlFor="overlap-select" className="block text-[#52525B] mb-1">
-                Seam Overlap
+                Overlap per Edge
               </label>
               <select
                 id="overlap-select"
+                disabled={overlapDisabled}
                 value={overlapCm}
                 onChange={(e) => onOverlapChange(Number.parseFloat(e.target.value))}
                 className="w-full min-h-[36px] px-2.5 rounded-lg border border-[#D4D4CE] bg-white font-mono text-xs text-[#18181B]"
               >
-                <option value={0}>0 cm (Butt joint)</option>
-                <option value={1.5}>1.5 cm overlap</option>
-                <option value={2}>2.0 cm overlap</option>
+                <option value={0}>0 cm (No overlap)</option>
+                <option value={1.5}>1.5 cm per edge</option>
+                <option value={2}>2.0 cm per edge</option>
               </select>
             </div>
             <div>
@@ -708,50 +716,49 @@ export const PlannerControls: React.FC<PlannerControlsProps> = ({
               </form>
             )}
 
-            <div className="space-y-1.5">
-              {materials.map((mat) => {
-                const summary = allMaterialPlansForMode.find((p) => p.materialId === mat.id);
-                const selected = mat.id === selectedMaterialId;
-                return (
-                  <button
-                    key={mat.id}
-                    type="button"
-                    onClick={() => onSelectMaterial(mat.id)}
-                    className={`w-full text-left p-2.5 rounded-lg border transition-colors ${
-                      selected
-                        ? 'border-[#2563EB] bg-[#2563EB]/[0.04]'
-                        : 'border-[#E4E4E0] bg-white hover:bg-[#FAF9F6]'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2 text-xs">
-                      <span className="font-medium text-[#18181B] truncate">{mat.name}</span>
-                      <span className="font-mono tabular-nums text-[#52525B] shrink-0">
-                        {mat.rollWidthCm}cm × {mat.rollLengthM}m
-                      </span>
-                    </div>
-                    {summary && (
-                      <div className="mt-1 flex items-center justify-between gap-2 text-[11px] font-mono tabular-nums text-[#52525B]">
-                        <span>
-                          {summary.panelCount} panels ({summary.verticalCount}V/{summary.horizontalCount}H)
-                        </span>
-                        <span className="text-[#18181B]">
-                          {summary.rollsNeeded} {summary.rollsNeeded === 1 ? 'roll' : 'rolls'} ·{' '}
-                          {summary.rollWastePct}% waste
-                        </span>
-                      </div>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
+            <label htmlFor="material-select" className="sr-only">Wallpaper Material</label>
+            <select
+              id="material-select"
+              value={selectedMaterialId}
+              onChange={(event) => onSelectMaterial(event.target.value)}
+              className="block w-full min-w-0 min-h-[42px] rounded-lg border border-[#D4D4CE] bg-white px-2.5 text-xs text-[#18181B]"
+            >
+              {[...materialGroups].map(([category, entries]) => (
+                <optgroup key={category} label={category}>
+                  {entries.map((material) => (
+                    <option key={material.id} value={material.id}>{material.name}</option>
+                  ))}
+                  {category === 'Non Woven Wallpaper' && (
+                    <option disabled>Linen — While Stock Last (width unconfirmed)</option>
+                  )}
+                </optgroup>
+              ))}
+            </select>
+            <p className="text-xs text-[#52525B]">
+              Material {activePlan.rollWidthCm} cm · Printable {activePlan.printWidthCm} cm
+              {' · '}{activePlan.rollLengthM} m roll{activePlan.rollLengthEstimated ? ' (estimate)' : ''}
+            </p>
+            {activePlan.installationAllowed ? (
+              <p className="text-xs text-[#52525B]">
+                {activePlan.panelCount} panels ({activePlan.verticalCount}V/{activePlan.horizontalCount}H)
+                {' · '}{activePlan.rollsNeeded} {activePlan.rollsNeeded === 1 ? 'roll' : 'rolls'}
+                {' · '}{activePlan.rollWastePct}% waste
+              </p>
+            ) : (
+              <p role="alert" className="text-xs text-[#B91C1C]">
+                Gold Metallic requires a single unjoined panel. Choose a fitting orientation, smaller wall, or another material.
+              </p>
+            )}
           </div>
 
           {/* Active Material Summary + AI Optimizer Button */}
           <div className="pt-2 border-t border-[#F0F0EC] space-y-2.5">
-            <div className="text-xs font-mono tabular-nums text-[#52525B] flex items-center justify-between">
-              <span>Used length: {activePlan.usedLinearM} m</span>
-              <span>Surplus: {activePlan.leftoverLinearM} m</span>
-            </div>
+            {activePlan.installationAllowed && (
+              <div className="text-xs font-mono tabular-nums text-[#52525B] flex items-center justify-between">
+                <span>Used length: {activePlan.usedLinearM} m</span>
+                <span>Surplus: {activePlan.leftoverLinearM} m</span>
+              </div>
+            )}
 
             <button
               type="button"
@@ -812,6 +819,7 @@ export const PlannerControls: React.FC<PlannerControlsProps> = ({
             <button
               type="button"
               onClick={onOpenPrintGuide}
+              disabled={!activePlan.installationAllowed}
               className="w-full inline-flex items-center justify-center gap-2 min-h-[40px] px-3.5 rounded-lg border border-[#D4D4CE] bg-[#FAF9F6] hover:bg-[#F4F4F2] text-xs font-medium text-[#18181B] transition-colors"
             >
               <Printer className="w-4 h-4" aria-hidden="true" />

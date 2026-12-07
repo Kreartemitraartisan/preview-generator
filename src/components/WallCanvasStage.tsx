@@ -1,3 +1,4 @@
+import { PanelOverlap } from './PanelOverlap';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowDown,
@@ -23,6 +24,7 @@ import {
   type ZoneMetrics,
   type ZoneSplits,
   clampZoneSplits,
+  convertToCm,
   fitAspectBoxToStage,
   formatDimension,
 } from '../utils/muralMath';
@@ -131,14 +133,25 @@ export const WallCanvasStage: React.FC<WallCanvasStageProps> = ({
   const effectiveAspect =
     activeView === 'extensions' ? wallAspect * (1 + wingFraction * 2) : wallAspect;
 
+  const overlap = activeView === 'composition' && showPanelOverlay && panelPlan.installationAllowed
+    ? panelPlan.overlapCm
+    : 0;
+  const widthCm = convertToCm(wallWidth, unit);
+  const heightCm = convertToCm(wallHeight, unit);
   const paddingPx = stageSize.width < 540 ? 14 : 28;
 
   const boxSize = useMemo(() => {
     if (activeView === 'seam') {
       return fitAspectBoxToStage(stageSize.width, stageSize.height, 1.45, paddingPx);
     }
-    return fitAspectBoxToStage(stageSize.width, stageSize.height, effectiveAspect, paddingPx);
-  }, [activeView, stageSize.width, stageSize.height, effectiveAspect, paddingPx]);
+    if (overlap === 0) {
+      return fitAspectBoxToStage(stageSize.width, stageSize.height, effectiveAspect, paddingPx);
+    }
+    const outerWidth = widthCm + 2 * overlap;
+    const outerHeight = heightCm + 2 * overlap;
+    const box = fitAspectBoxToStage(stageSize.width, stageSize.height, outerWidth / outerHeight, paddingPx);
+    return { width: box.width * widthCm / outerWidth, height: box.height * heightCm / outerHeight };
+  }, [activeView, stageSize.width, stageSize.height, effectiveAspect, paddingPx, overlap, widthCm, heightCm]);
 
   const extensionGeometry = useMemo(() => {
     const totalW = boxSize.width;
@@ -247,7 +260,7 @@ export const WallCanvasStage: React.FC<WallCanvasStageProps> = ({
   };
 
   const renderPanelOverlay = () => {
-    if (!showPanelOverlay || activeView !== 'composition') return null;
+    if (!showPanelOverlay || !panelPlan.installationAllowed || activeView !== 'composition') return null;
 
     return (
       <div className="absolute inset-0 pointer-events-none z-15">
@@ -264,10 +277,11 @@ export const WallCanvasStage: React.FC<WallCanvasStageProps> = ({
               }}
               className="absolute border border-dashed border-[#18181B]/65 flex items-center justify-center"
             >
-              <div className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-white/90 border border-[#D4D4CE] text-[10px] font-mono font-semibold text-[#18181B] shadow-2xs">
+              <PanelOverlap panel={p} />
+              <div className="relative inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-white/90 border border-[#D4D4CE] text-[10px] font-mono font-semibold text-[#18181B] shadow-2xs">
                 <span>{p.id}</span>
                 {isVertical ? (
-                  <ArrowDown className="w-2.5 h-2.5 text-[#2563EB]" aria-hidden="true" />
+                  <ArrowDown className="w-2.5 h-2.5 text-[#52525B]" aria-hidden="true" />
                 ) : (
                   <ArrowRight className="w-2.5 h-2.5 text-[#0D9488]" aria-hidden="true" />
                 )}
@@ -694,6 +708,7 @@ export const WallCanvasStage: React.FC<WallCanvasStageProps> = ({
           <button
             type="button"
             onClick={onOpenPrintGuide}
+            disabled={!panelPlan.installationAllowed}
             className="inline-flex items-center gap-1.5 px-2.5 min-h-[34px] rounded-md border border-[#E4E4E0] text-xs font-medium text-[#18181B] hover:bg-[#F4F4F2] transition-colors whitespace-nowrap"
           >
             <Printer className="w-3.5 h-3.5 text-[#18181B]" aria-hidden="true" />
@@ -840,11 +855,14 @@ export const WallCanvasStage: React.FC<WallCanvasStageProps> = ({
         {activeView === 'composition' && (
           <>
             <div className="font-mono tabular-nums truncate">
-              {showPanelOverlay ? (
+              {showPanelOverlay && !panelPlan.installationAllowed ? (
+                <span>Gold Metallic requires a single unjoined panel.</span>
+              ) : showPanelOverlay ? (
                 <span>
                   {panelPlan.materialName} · {panelPlan.panelCount} {panelPlan.orientationMode}{' '}
-                  panels · {panelPlan.rollsNeeded}{' '}
+                  panels · {panelPlan.overlapCm} cm overlap/edge · {panelPlan.rollsNeeded}{' '}
                   {panelPlan.rollsNeeded === 1 ? 'roll' : 'rolls'} ({panelPlan.rollWastePct}% waste)
+                  {panelPlan.rollLengthEstimated ? ' · estimate' : ''}
                 </span>
               ) : artwork && placement ? (
                 <span>

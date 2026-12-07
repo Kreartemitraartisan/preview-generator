@@ -310,7 +310,7 @@ export function fitAspectBoxToStage(
 // Panel Mix, Material Roll Optimization & Print Guide Geometry
 // ============================================================================
 
-export type PanelOrientationMode = 'vertical' | 'horizontal' | 'mixed';
+export type PanelOrientationMode = 'horizontal' | 'mixed';
 
 export interface MaterialSpec {
   id: string;
@@ -318,38 +318,48 @@ export interface MaterialSpec {
   rollWidthCm: number;
   rollLengthM: number;
   finishNote: string;
+  category?: string;
+  printWidthCm?: number;
+  nonJoin?: boolean;
 }
 
-export const DEFAULT_MATERIALS: MaterialSpec[] = [
-  {
-    id: 'matte-106',
-    name: 'Non-Woven Matte 150g',
-    rollWidthCm: 106,
-    rollLengthM: 15,
-    finishNote: 'Standard wide mural drop',
-  },
-  {
-    id: 'vinyl-137',
-    name: 'Textured Canvas Vinyl 300g',
-    rollWidthCm: 137,
-    rollLengthM: 25,
-    finishNote: 'Commercial heavy-duty roll',
-  },
-  {
-    id: 'linen-127',
-    name: 'Seamless Woven Linen',
-    rollWidthCm: 127,
-    rollLengthM: 30,
-    finishNote: 'Extra-long panoramic roll',
-  },
-  {
-    id: 'fleece-53',
-    name: 'Eco Fleece Standard',
-    rollWidthCm: 53,
-    rollLengthM: 10,
-    finishNote: 'Classic residential roll',
-  },
+export const ASSUMED_CATALOG_ROLL_LENGTH_M = 15;
+
+const CATALOG_GROUPS: [category: string, materials: [id: string, name: string, rollWidthCm: number, printWidthCm: number][]][] = [
+  ['Wallpaper Standard', [
+    ['smooth-sand', 'Smooth Sand', 106, 104],
+    ['industrial', 'Industrial', 106, 104],
+  ]],
+  ['Special Effect Wallpaper', [
+    ['staw-metallic', 'Staw Raw Texture Metallic', 107, 105],
+    ['staw-metallic-flx', 'Staw Raw Texture Metallic FLX', 107, 104],
+    ['abstract-metallic', 'Abstract Embossing Texture-Metallic', 137, 134],
+    ['gold-metallic', 'Gold Metallic — NON JOIN INSTALLATION', 107, 104],
+    ['japanese-silk', 'Metallic Silver Japanese Silk L137', 137, 134],
+    ['raw-non-woven', 'White or Creamy Raw Texture Non Woven', 137, 135],
+    ['art-texture', 'Art Texture', 137, 135],
+  ]],
+  ['Self-Adhesive Wallpaper', [
+    ['art-fabric', 'Art Fabric', 152, 150],
+  ]],
+  ['Non Woven Wallpaper', [
+    ['plain-smooth', 'Plain Smooth — While Stock Last', 137, 135],
+  ]],
+  ['FabricBack Wallpaper', [
+    ['concrete-texture', 'Concrete Texture', 140, 138],
+    ['cross-hatch-linen', 'Cross Hatch Linen', 140, 138],
+    ['fine-sand-texture', 'Fine Sand Texture', 140, 138],
+  ]],
 ];
+
+export const DEFAULT_MATERIALS: MaterialSpec[] = CATALOG_GROUPS.flatMap(([category, materials]) =>
+  materials.map(([id, name, rollWidthCm, printWidthCm]) => ({
+    id, name, category, rollWidthCm, printWidthCm,
+    rollLengthM: ASSUMED_CATALOG_ROLL_LENGTH_M,
+    finishNote: category,
+    nonJoin: id === 'gold-metallic',
+  }))
+);
 
 export interface MuralPanel {
   id: string;
@@ -374,6 +384,10 @@ export interface PanelPlanSummary {
   materialId: string;
   materialName: string;
   orientationMode: PanelOrientationMode;
+  overlapCm: number;
+  printWidthCm: number;
+  installationAllowed: boolean;
+  rollLengthEstimated: boolean;
   panels: MuralPanel[];
   panelCount: number;
   verticalCount: number;
@@ -433,11 +447,9 @@ interface BandRect {
   heightCm: number;
 }
 
-// A single strip needs trim on both edges. With multiple strips, the first
-// strip needs one trim edge plus the overlap with the following strip.
-function countEqualCuts(span: number, limit: number, trim: number, overlap: number): number {
-  if (span + 2 * trim <= limit) return 1;
-  return Math.max(2, Math.ceil(span / (limit - trim - overlap)));
+function countEqualCuts(span: number, limit: number, startBleed: number, endBleed: number): number {
+  if (span + startBleed + endBleed <= limit) return 1;
+  return Math.max(2, Math.ceil(span / (limit - Math.max(startBleed, endBleed))));
 }
 
 function generatePanelsForBand(
@@ -448,90 +460,51 @@ function generatePanelsForBand(
   overlapCm: number,
   trimBleedCm: number
 ): { panels: Omit<MuralPanel, 'id' | 'index'>[]; internalSeams: number; neededSplice: boolean } {
-  const safeRollW = Math.max(20, material.rollWidthCm);
-  const safeOverlap = Math.max(0, Math.min(5, overlapCm));
-  const safeTrim = Math.max(0, Math.min(5, trimBleedCm));
-  const maxCutLenCm = Math.max(100, material.rollLengthM * 100);
-
-  const panels: Omit<MuralPanel, 'id' | 'index'>[] = [];
-  let neededSplice = false;
-
-  if (band.orientation === 'vertical') {
-    const cols = countEqualCuts(band.widthCm, safeRollW, safeTrim, safeOverlap);
-    const coverW = band.widthCm / cols;
-    const rows = countEqualCuts(band.heightCm, maxCutLenCm - safeTrim * 2, 0, safeOverlap);
-    if (rows > 1) neededSplice = true;
-    const coverH = band.heightCm / rows;
-
-    for (let c = 0; c < cols; c++) {
-      for (let r = 0; r < rows; r++) {
-        const xCm = band.xCm + c * coverW;
-        const yCm = band.yCm + r * coverH;
-        const hasRightSeam = c < cols - 1;
-        const hasBottomSplice = r < rows - 1;
-        const cutW = coverW + (hasRightSeam ? safeOverlap : 0) + (c === 0 ? safeTrim : 0) + (c === cols - 1 ? safeTrim : 0);
-        const cutH = coverH + safeTrim * 2 + (hasBottomSplice ? safeOverlap : 0);
-
-        panels.push({
-          orientation: 'vertical',
-          zoneLabel: band.zoneLabel,
-          xCm,
-          yCm,
-          coverWidthCm: coverW,
-          coverHeightCm: coverH,
-          leftPct: (xCm / wallWidthCm) * 100,
-          topPct: (yCm / wallHeightCm) * 100,
-          widthPct: (coverW / wallWidthCm) * 100,
-          heightPct: (coverH / wallHeightCm) * 100,
-          cutWidthCm: Number(cutW.toFixed(1)),
-          cutHeightCm: Number(cutH.toFixed(1)),
-          rollLengthUsedM: Number((cutH / 100).toFixed(3)),
-          overlapCm: hasRightSeam ? safeOverlap : 0,
-        });
-      }
-    }
-
-    const internalSeams = cols - 1 + cols * (rows - 1);
-    return { panels, internalSeams, neededSplice };
-  }
-
-  // Horizontal (Landscape) panels
-  const rows = countEqualCuts(band.heightCm, safeRollW, safeTrim, safeOverlap);
-  const coverH = band.heightCm / rows;
-  const cols = countEqualCuts(band.widthCm, maxCutLenCm - safeTrim * 2, 0, safeOverlap);
-  if (cols > 1) neededSplice = true;
+  const printWidth = material.printWidthCm ?? material.rollWidthCm;
+  const rollLengthCm = material.rollLengthM * 100;
+  const vertical = band.orientation === 'vertical';
+  const topBleed = band.yCm === 0 ? trimBleedCm : 0;
+  const bottomBleed = Math.abs(band.yCm + band.heightCm - wallHeightCm) < 1e-6 ? trimBleedCm : 0;
+  const cols = countEqualCuts(
+    band.widthCm, (vertical ? printWidth : rollLengthCm) - 2 * overlapCm, trimBleedCm, trimBleedCm
+  );
+  const rows = countEqualCuts(
+    band.heightCm, (vertical ? rollLengthCm : printWidth) - 2 * overlapCm, topBleed, bottomBleed
+  );
   const coverW = band.widthCm / cols;
+  const coverH = band.heightCm / rows;
+  const panels: Omit<MuralPanel, 'id' | 'index'>[] = [];
 
-  for (let r = 0; r < rows; r++) {
-    for (let c = 0; c < cols; c++) {
-      const xCm = band.xCm + c * coverW;
-      const yCm = band.yCm + r * coverH;
-      const hasBottomSeam = r < rows - 1;
-      const hasRightSplice = c < cols - 1;
-      const cutH = coverH + (hasBottomSeam ? safeOverlap : 0) + (r === 0 ? safeTrim : 0) + (r === rows - 1 ? safeTrim : 0);
-      const cutW = coverW + safeTrim * 2 + (hasRightSplice ? safeOverlap : 0);
-
-      panels.push({
-        orientation: 'horizontal',
-        zoneLabel: band.zoneLabel,
-        xCm,
-        yCm,
-        coverWidthCm: coverW,
-        coverHeightCm: coverH,
-        leftPct: (xCm / wallWidthCm) * 100,
-        topPct: (yCm / wallHeightCm) * 100,
-        widthPct: (coverW / wallWidthCm) * 100,
-        heightPct: (coverH / wallHeightCm) * 100,
-        cutWidthCm: Number(cutW.toFixed(1)),
-        cutHeightCm: Number(cutH.toFixed(1)),
-        rollLengthUsedM: Number((cutW / 100).toFixed(3)),
-        overlapCm: hasBottomSeam ? safeOverlap : 0,
-      });
-    }
+  for (let i = 0; i < cols * rows; i++) {
+    const c = vertical ? Math.floor(i / rows) : i % cols;
+    const r = vertical ? i % rows : Math.floor(i / cols);
+    const xCm = band.xCm + c * coverW;
+    const yCm = band.yCm + r * coverH;
+    const cutW = coverW + 2 * overlapCm + (c === 0 ? trimBleedCm : 0) + (c === cols - 1 ? trimBleedCm : 0);
+    const cutH = coverH + 2 * overlapCm + (r === 0 ? topBleed : 0) + (r === rows - 1 ? bottomBleed : 0);
+    panels.push({
+      orientation: band.orientation,
+      zoneLabel: band.zoneLabel,
+      xCm,
+      yCm,
+      coverWidthCm: coverW,
+      coverHeightCm: coverH,
+      leftPct: (xCm / wallWidthCm) * 100,
+      topPct: (yCm / wallHeightCm) * 100,
+      widthPct: (coverW / wallWidthCm) * 100,
+      heightPct: (coverH / wallHeightCm) * 100,
+      cutWidthCm: Number(cutW.toFixed(1)),
+      cutHeightCm: Number(cutH.toFixed(1)),
+      rollLengthUsedM: Number(((vertical ? cutH : cutW) / 100).toFixed(3)),
+      overlapCm,
+    });
   }
 
-  const internalSeams = rows - 1 + rows * (cols - 1);
-  return { panels, internalSeams, neededSplice };
+  return {
+    panels,
+    internalSeams: vertical ? cols - 1 + cols * (rows - 1) : rows - 1 + rows * (cols - 1),
+    neededSplice: vertical ? rows > 1 : cols > 1,
+  };
 }
 
 function buildSummaryFromBands(
@@ -626,6 +599,10 @@ function buildSummaryFromBands(
     materialId: material.id,
     materialName: material.name,
     orientationMode,
+    overlapCm,
+    printWidthCm: material.printWidthCm ?? material.rollWidthCm,
+    installationAllowed: !material.nonJoin || panels.length === 1,
+    rollLengthEstimated: Boolean(material.category),
     panels,
     panelCount: panels.length,
     verticalCount,
@@ -654,31 +631,12 @@ export function computePanelPlan(
   splits: ZoneSplits,
   material: MaterialSpec,
   orientationMode: PanelOrientationMode,
-  overlapCm = 1.5,
+  overlapCm = 2,
   trimBleedCm = 2
 ): PanelPlanSummary {
+  overlapCm = material.nonJoin ? 0 : Math.max(0, Math.min(5, overlapCm));
+  trimBleedCm = Math.max(0, Math.min(5, trimBleedCm));
   const zones = computeZoneMetrics(wallHeightCm, splits);
-
-  if (orientationMode === 'vertical') {
-    return buildSummaryFromBands(
-      [
-        {
-          zoneLabel: 'Full Height Drop',
-          orientation: 'vertical',
-          xCm: 0,
-          yCm: 0,
-          widthCm: wallWidthCm,
-          heightCm: wallHeightCm,
-        },
-      ],
-      wallWidthCm,
-      wallHeightCm,
-      material,
-      'vertical',
-      overlapCm,
-      trimBleedCm
-    );
-  }
 
   if (orientationMode === 'horizontal') {
     return buildSummaryFromBands(
@@ -772,10 +730,10 @@ export function evaluateAllMaterialPlans(
   wallHeightCm: number,
   splits: ZoneSplits,
   materials: MaterialSpec[],
-  overlapCm = 1.5,
+  overlapCm = 2,
   trimBleedCm = 2
 ): PanelPlanSummary[] {
-  const modes: PanelOrientationMode[] = ['vertical', 'horizontal', 'mixed'];
+  const modes: PanelOrientationMode[] = ['horizontal', 'mixed'];
   const results: PanelPlanSummary[] = [];
   for (const mat of materials) {
     for (const mode of modes) {
