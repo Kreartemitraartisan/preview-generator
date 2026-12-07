@@ -1,5 +1,14 @@
 @import "tailwindcss";
 
+@custom-variant guide-paper {
+  &:where(.preparing-guide, .preparing-guide *) {
+    @slot;
+  }
+  @media print {
+    @slot;
+  }
+}
+
 @theme {
   --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
   --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
@@ -79,8 +88,10 @@ input[type="range"].studio-slider::-moz-range-thumb {
 
 @media print {
   @page {
-    size: auto;
-    margin: 12mm;
+    size: A3 portrait;
+    /* A zero page margin suppresses browser-generated print headers and footers.
+       The guide supplies its own inset below. */
+    margin: 0;
   }
 
   body {
@@ -98,16 +109,13 @@ input[type="range"].studio-slider::-moz-range-thumb {
     position: static !important;
     inset: auto !important;
     background: #ffffff !important;
-    padding: 0 !important;
+    padding: 12mm !important;
+    display: block !important;
     overflow: visible !important;
   }
 
   .printable-guide-sheet {
-    box-shadow: none !important;
-    border: none !important;
-    max-width: 100% !important;
-    margin: 0 !important;
-    padding: 0 !important;
+    margin-inline: auto;
   }
 }
 
